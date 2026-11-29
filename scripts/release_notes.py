@@ -133,15 +133,15 @@ def read_changelog(root: Path) -> str:
     return ""
 
 
-def read_tag_message(tag: str) -> str:
-    message = _git(["for-each-ref", f"refs/tags/{tag}", "--format=%(contents)"])
+def read_tag_message(ref: str) -> str:
+    message = _git(["for-each-ref", ref, "--format=%(contents)"])
     if message.strip():
         return message
-    return _git(["log", "-1", "--format=%B", tag])
+    return _git(["log", "-1", "--format=%B", "--end-of-options", ref])
 
 
-def merged_tags(tag: str) -> list[str]:
-    return [line.strip() for line in _git(["tag", "--merged", tag]).splitlines() if line.strip()]
+def merged_tags(ref: str) -> list[str]:
+    return [line.strip() for line in _git(["tag", "--merged", ref]).splitlines() if line.strip()]
 
 
 def main(argv: list[str]) -> int:
@@ -150,15 +150,24 @@ def main(argv: list[str]) -> int:
     if not tag or not repo:
         print("Usage: GITHUB_REPOSITORY=owner/name python3 scripts/release_notes.py <tag>", file=sys.stderr)
         return 1
+    if re.fullmatch(r"v\d+\.\d+\.\d+", tag) is None:
+        print(f"unsupported release tag: {tag}", file=sys.stderr)
+        return 1
+    ref = f"refs/tags/{tag}"
+    try:
+        _git(["rev-parse", "--verify", "--end-of-options", ref])
+    except subprocess.CalledProcessError:
+        print(f"{tag} is not a release tag in this repository", file=sys.stderr)
+        return 1
     root = Path(_git(["rev-parse", "--show-toplevel"]).strip())
-    notes = notes_for(read_changelog(root), tag, read_tag_message(tag))
+    notes = notes_for(read_changelog(root), tag, read_tag_message(ref))
     if not notes.strip():
         print(
             f"No release notes for {tag}. Add a CHANGELOG section for {tag}, or annotate the tag.",
             file=sys.stderr,
         )
         return 1
-    previous = previous_version(tag, merged_tags(tag))
+    previous = previous_version(tag, merged_tags(ref))
     if previous is None and remote_has_earlier_tag(tag):
         print(
             f"No previous version tag is available locally for {tag}. Fetch tags before publishing.",
