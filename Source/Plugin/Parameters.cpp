@@ -260,6 +260,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout() {
     addFloat(layout, kEqMidDb, "Mid EQ Gain", { -12.0f, 12.0f, 0.1f }, 0.0f, kFormatDb, 6);
     addFloat(layout, kEqHighFreq, "High EQ Freq", noteSnappedRange(kEqHighMinMidi, kEqHighMaxMidi), eqNoteToHz(118), noteFormat(kEqHighMinMidi, kEqHighMaxMidi), 6);
     addFloat(layout, kEqHighDb, "High EQ Gain", { -12.0f, 12.0f, 0.1f }, 0.0f, kFormatDb, 6);
+    addChoice(layout, kBodyModel, "Body Model", { "Classic", "Resonant", "FM", "Wave morph", "Membrane", "Analog blend" }, 0, 7);
+    addFloat(layout, kBodyColor, "Body Color", { 0.0f, 1.0f }, 0.5f, kFormatPercent, 7);
+    addFloat(layout, kBodyFold, "Body Fold", { 0.0f, 1.0f }, 0.0f, kFormatPercent, 7);
+    addFloat(layout, kBodyDamping, "Body Damping", { 0.0f, 1.0f }, 0.0f, kFormatPercent, 7);
     return layout;
 }
 

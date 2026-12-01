@@ -59,6 +59,10 @@ private:
     Knob snapOctaves_;
     Knob snapMs_;
     Knob bodyTone_;
+    Choice bodyModel_;
+    Knob bodyColor_;
+    Knob bodyFold_;
+    Knob bodyDamping_;
     Knob knockHz_;
     Knob knockDb_;
     Knob toneHz_;

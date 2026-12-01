@@ -206,6 +206,10 @@ private:
         std::atomic<float>* eqHighFreq;
         std::atomic<float>* eqHighDb;
         std::atomic<float>* keyTracking;
+        std::atomic<float>* bodyModel;
+        std::atomic<float>* bodyColor;
+        std::atomic<float>* bodyFold;
+        std::atomic<float>* bodyDamping;
     };
 
     static constexpr size_t kMaxMidiEvents = 65536;

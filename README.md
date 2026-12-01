@@ -30,6 +30,8 @@ Switch on **Hold MIDI notes** beside the waveform to play openEDMKick as a pitch
 
 The clean sub starts at the played pitch and blends into the body's phase as the dive settles. This keeps the low end consistent as you change notes. **Knock** now boosts its selected frequency band cleanly without adding distortion.
 
+**Body model** selects the original Classic voice, a struck Resonant body, FM, harmonic Wave morph, a nonlinear spring Membrane, or Analog blend for a mix of round and punchy analog-style bodies. In Advanced controls, **Body color** adjusts the selected model, **Body fold** adds harmonics to the body, and **Body damping** lets the clean sub ring after the body softens. Existing sessions and factory presets default to Classic with folding and damping off. See [kick synthesis research](docs/kick-techniques.md) for the source techniques and differences.
+
 ## Add drum layers
 
 The **Layers** pages A–D each add a Kick, Snare, Clap, or Hat voice. Set level, pitch, decay, and filters for each layer. Key and velocity ranges choose which notes activate it. Set the velocity response and timbre, then adjust tone and pitch-sweep offsets. Solo, pan, or invert layers to shape the mix.

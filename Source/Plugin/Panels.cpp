@@ -149,6 +149,10 @@ KickSynthPanel::KickSynthPanel(OpenEdmKickProcessor& processor)
       snapOctaves_(processor.parameters, params::kSnapOctaves, "Snap range", theme::kViolet),
       snapMs_(processor.parameters, params::kSnapMs, "Snap time", theme::kViolet),
       bodyTone_(processor.parameters, params::kBodyTone, "Harmonics", theme::kMint),
+      bodyModel_(processor.parameters, params::kBodyModel, "Body model", theme::kMint),
+      bodyColor_(processor.parameters, params::kBodyColor, "Body color", theme::kMint),
+      bodyFold_(processor.parameters, params::kBodyFold, "Body fold", theme::kMint),
+      bodyDamping_(processor.parameters, params::kBodyDamping, "Body damping", theme::kMint),
       knockHz_(processor.parameters, params::kKnockHz, "Knock freq", theme::kMint),
       knockDb_(processor.parameters, params::kKnockDb, "Knock", theme::kMint),
       toneHz_(processor.parameters, params::kToneHz, "Body tone", theme::kMint),
@@ -180,9 +184,9 @@ KickSynthPanel::KickSynthPanel(OpenEdmKickProcessor& processor)
       meter_(processor),
       waveform_(processor),
       processor_(processor) {
-    std::ranges::for_each(std::array<juce::Component*, 32>{
+    std::ranges::for_each(std::array<juce::Component*, 36>{
              &sweepOctaves_, &sweepMs_, &sweepShape_, &keyTracking_, &snapOctaves_, &snapMs_,
-             &bodyTone_, &knockHz_, &knockDb_, &toneHz_, &subLevel_, &subOctave_, &startPhase_,
+             &bodyTone_, &bodyModel_, &bodyColor_, &bodyFold_, &bodyDamping_, &knockHz_, &knockDb_, &toneHz_, &subLevel_, &subOctave_, &startPhase_,
              &clickType_, &clickLevel_, &clickHz_, &clickMs_, &clickPunch_, &attack_, &hold_, &decay_, &decayShape_, &lowCut_,
              &eqLow_, &eqMid_, &eqHigh_, &stereoWidth_, &output_, &ceiling_, &limiter_, &meter_, &waveform_},
         [this](juce::Component* component) { addAndMakeVisible(component); });
@@ -191,7 +195,7 @@ KickSynthPanel::KickSynthPanel(OpenEdmKickProcessor& processor)
         [this](juce::Component* component) { addAndMakeVisible(component); });
     const std::array<juce::StringArray, 6> groups{{
         {params::kSweepOctaves, params::kSweepMs, params::kSweepShape, params::kSnapOctaves, params::kSnapMs},
-        {params::kBodyTone, params::kKnockHz, params::kKnockDb, params::kToneHz, params::kSubLevel, params::kSubOctave, params::kStartPhase},
+        {params::kBodyTone, params::kBodyModel, params::kBodyColor, params::kBodyFold, params::kBodyDamping, params::kKnockHz, params::kKnockDb, params::kToneHz, params::kSubLevel, params::kSubOctave, params::kStartPhase},
         {params::kClickType, params::kClickLevel, params::kClickHz, params::kClickMs, params::kClickPunch},
         {params::kAttackMs, params::kHoldMs, params::kDecayMs, params::kDecayShape, params::kLowCutHz},
         {params::kAmpEnabled, params::kAmpAttack, params::kAmpDecay, params::kAmpSustain, params::kAmpRelease},
@@ -208,6 +212,10 @@ KickSynthPanel::KickSynthPanel(OpenEdmKickProcessor& processor)
     keyTracking_.setTooltip(::suite::eq::kKeyTrackingTip);
     sweepMs_.setTooltip("Time for the pitch dive to reach the incoming MIDI note.");
     bodyTone_.setTooltip("Add harmonics to give the kick a more forceful, audible body.");
+    bodyModel_.setTooltip("Choose the kick body synthesis method.");
+    bodyColor_.setTooltip("Set resonant strike, FM depth, wave morph, membrane stiffness, or analog blend.");
+    bodyFold_.setTooltip("Fold the kick body while keeping the sub and transient separate.");
+    bodyDamping_.setTooltip("Shorten the body while the clean sub keeps ringing.");
     knockDb_.setTooltip("A resonant mid-bass knock for more impact on smaller speakers.");
     subLevel_.setTooltip("Blend a clean fundamental under the kick body.");
     clickLevel_.setTooltip("Add a short beater transient ahead of the body.");
@@ -233,6 +241,8 @@ void KickSynthPanel::refreshActivity() {
                  "Raise Snap range above 0 oct to use this.");
     showActivity(knockHz_, std::abs(val(params::kKnockDb)) > 0.01f, "Resonant mid-bass knock frequency.",
                  "Raise Knock above 0.0 dB to hear the knock frequency.");
+    showActivity(bodyColor_, val(params::kBodyModel) >= 0.5f, "Set the color of the selected body model.",
+                 "Choose a body model other than Classic to use Body Color.");
     const bool hasClick = val(params::kClickLevel) > 0.001f;
     const juce::String clickOff = "Raise Level above 0% to hear the synthesized click.";
     showActivity(clickType_, hasClick, "Choose the synthesized transient character.", clickOff);
@@ -256,7 +266,7 @@ KickSynthPanel::~KickSynthPanel() {
 void KickSynthPanel::setAdvancedMode(bool advanced) {
     advancedMode_ = advanced;
     setControlsVisible({ &sweepShape_, &snapOctaves_, &snapMs_, &knockHz_,
-                         &toneHz_, &subOctave_, &startPhase_, &attack_, &decayShape_, &lowCut_ }, advanced);
+                         &toneHz_, &subOctave_, &startPhase_, &bodyColor_, &bodyFold_, &bodyDamping_, &attack_, &decayShape_, &lowCut_ }, advanced);
     heldNotes_ = ampEnabled_.button().getToggleState();
     setControlsVisible({ &hold_, &decay_, sectionLocks_[3].get() }, advanced || !heldNotes_);
     setControlsVisible({ &ampAttack_, &ampDecay_, &ampSustain_, &ampRelease_, sectionLocks_[4].get() }, advanced || heldNotes_);
@@ -316,7 +326,7 @@ void KickSynthPanel::resized() {
     ampEnabled_.setBounds(mode.withTrimmedTop(18).reduced(8, 0));
     waveform_.setBounds(scope.withTrimmedRight(kCardGap));
     placeRow(cards[0], 0, rows, { &sweepOctaves_, &sweepMs_, &sweepShape_, &keyTracking_ });
-    placeRow(cards[1], 0, rows, { &subLevel_, &knockDb_, &bodyTone_ });
+    placeRow(cards[1], 0, rows, { &bodyModel_, &subLevel_, &knockDb_, &bodyTone_, &bodyColor_ });
     {
         const int innerTop = cards[2].getY() + kCardHeader;
         const int innerHeight = std::max(0, cards[2].getHeight() - kCardHeader - 4);
@@ -338,7 +348,7 @@ void KickSynthPanel::resized() {
     }, 4);
     if (!advancedMode_) return;
     placeRow(cards[0], 1, 2, { &snapOctaves_, &snapMs_ });
-    placeRow(cards[1], 1, 2, { &knockHz_, &toneHz_, &subOctave_, &startPhase_ });
+    placeRow(cards[1], 1, 2, { &knockHz_, &toneHz_, &subOctave_, &startPhase_, &bodyFold_, &bodyDamping_ });
     placeRow(cards[3], 1, 2, { &attack_, &lowCut_ });
 }
 

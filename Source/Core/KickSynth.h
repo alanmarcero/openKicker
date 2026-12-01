@@ -11,6 +11,7 @@
 namespace openedmkick::core {
 
 enum class ClickType : int { beater = 0, noise, tick, analog };
+enum class KickBodyModel : int { classic = 0, resonant, fm, waveMorph, membrane, analogBlend };
 enum class DrumSoundType : int { kick = 0 };
 
 inline constexpr std::array<std::string_view, 4> kClickTypeNames{ "Beater", "Noise", "Tick", "Analog" };
@@ -77,6 +78,10 @@ struct KickSettings {
     float subOctave = 0.0f;       // 0..1, phase-locked sub-octave reinforcement
     float clickPunch = 0.0f;      // 0..1, fast attack transient punch boost
     float keyTracking = 1.0f;     // 0 = root pitch, 1 = follow the MIDI note
+    KickBodyModel bodyModel = KickBodyModel::classic;
+    float bodyColor = 0.5f;
+    float bodyFold = 0.0f;
+    float bodyDamping = 0.0f;
 
 };
 
@@ -145,6 +150,11 @@ private:
     float clickFrequencyHz_ = 3500;
     float previousSample_ = 0.0f;
     double phase_ = 0.0;
+    double modPhase_ = 0.0;
+    double analogPhase_ = 0.0;
+    float membranePosition_ = 0.0f;
+    float membraneVelocity_ = 0.0f;
+    float membraneDamping_ = 1.0f;
     double subPhase_ = 0.0;
     double subOctavePhase_ = 0.0;
     std::array<double, 4> clickModalPhases_{};
@@ -173,6 +183,7 @@ private:
     std::vector<float> reverseCache_;
 
     dsp::Svf knock_;
+    dsp::Svf bodyResonator_;
     dsp::Svf tone_;
     dsp::Svf lowCut_;
     dsp::Svf clickFilter_;

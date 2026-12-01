@@ -123,6 +123,7 @@ void KickVoice::startState(const KickSettings& settings, int midiNote, float vel
     const float carried = active_ ? previousSample_ : 0.0f;
     const bool resume = active_;
     settings_ = settings;
+    settings_.bodyModel = static_cast<KickBodyModel>(std::clamp(static_cast<int>(settings_.bodyModel), 0, 5));
     const float transpose = finiteClamp(layer.transposeSemitones, 0, -24, 24);
     const float tracking = finiteClamp(settings.keyTracking, 1.0f, 0.0f, 1.0f);
     const float midiRatio = noteFrequencyHz(midiNote) / noteFrequencyHz(kDefaultMidiNote);
@@ -154,6 +155,12 @@ void KickVoice::startState(const KickSettings& settings, int midiNote, float vel
     noteHz_ = noteFrequencyHz(kDefaultMidiNote) * pitchRatio;
     noteHz_ = std::clamp(noteHz_, 1.0f, static_cast<float>(std::max(1000.0, osRate_ * 0.12)));
     phase_ = static_cast<double>(finiteClamp(settings_.startPhase, 0.5f, 0.0f, 1.0f) * 0.25f);
+    modPhase_ = 0.0;
+    analogPhase_ = phase_;
+    membranePosition_ = 1.0f;
+    membraneVelocity_ = 0.0f;
+    const float membraneSeconds = finiteClamp(settings_.decayMs, 300.0f, 1.0f, 1500.0f) * 0.001f;
+    membraneDamping_ = std::exp(-1.0f / (membraneSeconds * static_cast<float>(osRate_)));
     subPhase_ = phase_;
     subOctavePhase_ = phase_ * 0.5;
     clickModalPhases_.fill(0.0);
@@ -182,6 +189,7 @@ void KickVoice::startState(const KickSettings& settings, int midiNote, float vel
     previousSample_ = 0.0f;
     decimator_.reset();
     knock_.reset();
+    bodyResonator_.reset();
     tone_.reset();
     lowCut_.reset();
     clickFilter_.reset();
@@ -423,7 +431,49 @@ float KickVoice::renderOversampled() noexcept {
             };
             harmonics = harm * (0.46f * partial(2.0f) + 0.24f * partial(3.0f) + 0.12f * partial(4.0f));
         }
-        float body = knock_.process(fundamental * (1.0f - harm * 0.2f) + harmonics);
+        float oscillator = fundamental * (1.0f - harm * 0.2f) + harmonics;
+        const float color = finiteClamp(settings_.bodyColor, 0.5f, 0.0f, 1.0f);
+        if (settings_.bodyModel == KickBodyModel::resonant) {
+            if ((osIndex_ & 31) == 0)
+                bodyResonator_.c = dsp::bandpassCoeffs(std::min(frequency * 2.0f, nyquist), 5.0, osRate_);
+            const float strike = std::exp(-timeMs / 1.5f);
+            oscillator = fundamental + color * 3.0f * bodyResonator_.process(strike);
+        }
+        if (settings_.bodyModel == KickBodyModel::fm) {
+            const float modulation = std::sin(static_cast<float>(modPhase_) * kTwoPi);
+            const float index = color * (0.35f + 3.0f * std::exp(-timeMs / 35.0f));
+            oscillator = std::sin(bodyPhase + modulation * index);
+        }
+        if (settings_.bodyModel == KickBodyModel::waveMorph) {
+            const float morph = std::clamp(color + 0.2f * std::exp(-timeMs / 35.0f), 0.0f, 1.0f);
+            const float second = frequency * 2.0f < nyquist ? std::sin(bodyPhase * 2.0f) : 0.0f;
+            const float third = frequency * 3.0f < nyquist ? std::sin(bodyPhase * 3.0f) : 0.0f;
+            oscillator = (fundamental + morph * (0.5f * second + 0.33f * third)) / (1.0f + 0.5f * morph);
+        }
+        if (settings_.bodyModel == KickBodyModel::membrane) {
+            const float step = std::min(kTwoPi * frequency / static_cast<float>(osRate_), 0.55f);
+            const float stiffness = 1.0f + 1.5f * color * velocity_ * membranePosition_ * membranePosition_;
+            membraneVelocity_ = (membraneVelocity_ - step * step * stiffness * membranePosition_) * membraneDamping_;
+            membranePosition_ += membraneVelocity_;
+            oscillator = membranePosition_;
+        }
+        if (settings_.bodyModel == KickBodyModel::analogBlend) {
+            const float second = frequency * 2.0f < nyquist ? std::sin(2.0f * bodyPhase) : 0.0f;
+            const float round = fundamental + 0.15f * second * std::exp(-timeMs / 60.0f);
+            const float phase = static_cast<float>(analogPhase_) * kTwoPi;
+            const float third = frequency * 3.0f < nyquist ? std::sin(phase * 3.0f) : 0.0f;
+            const float punch = (std::sin(phase) - third / 9.0f) * std::exp(-timeMs / 220.0f);
+            oscillator = std::lerp(round, punch, color);
+        }
+        if (settings_.bodyModel != KickBodyModel::classic) oscillator += harmonics;
+        float body = knock_.process(oscillator);
+        const float fold = finiteClamp(settings_.bodyFold, 0.0f, 0.0f, 1.0f);
+        if (fold > 0.0f) {
+            const float folded = std::sin(body * (1.0f + 6.0f * fold) * std::numbers::pi_v<float> * 0.5f);
+            body = std::lerp(body, folded, fold);
+        }
+        const float damping = finiteClamp(settings_.bodyDamping, 0.0f, 0.0f, 1.0f);
+        if (damping > 0.0f) body *= std::lerp(1.0f, std::exp(-timeMs / 50.0f), damping);
 
         const float subLevel = finiteClamp(settings_.subLevel, 0.35f, 0.0f, 1.0f);
         const float blend = std::min(1.0f, 2.0f * diveOctaves);
@@ -448,12 +498,16 @@ float KickVoice::renderOversampled() noexcept {
 
         const double phaseStep = integratePitchCycles(timeMsDouble, nextTimeMsDouble, noteHz_, osRate_ * 0.45, settings_);
         phase_ += phaseStep;
+        modPhase_ += phaseStep * 1.5;
+        analogPhase_ += phaseStep * 0.98;
         subPhase_ += phaseStep;
         subOctavePhase_ += 0.5 * phaseStep;
     }
     sample *= gain_;
 
     phase_ -= std::floor(phase_);
+    modPhase_ -= std::floor(modPhase_);
+    analogPhase_ -= std::floor(analogPhase_);
     subPhase_ -= std::floor(subPhase_);
     subOctavePhase_ -= std::floor(subOctavePhase_);
     ++osIndex_;

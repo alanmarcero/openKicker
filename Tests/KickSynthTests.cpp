@@ -12,6 +12,79 @@
 using Catch::Matchers::WithinAbs;
 namespace core = openedmkick::core;
 
+TEST_CASE("Kick body models and folding produce distinct finite sounds", "[synth][body]") {
+    core::KickSettings settings{};
+    settings.clickLevel = 0.0f;
+    settings.bodyColor = 0.8f;
+    const auto classic = core::renderKick(settings, 48000.0, 36);
+    const auto difference = [&](const auto& other) {
+        double sum = 0.0;
+        REQUIRE(other.size() == classic.size());
+        std::ranges::for_each(std::views::iota(size_t{0}, classic.size()), [&](size_t i) {
+            REQUIRE(std::isfinite(other[i]));
+            sum += std::abs(other[i] - classic[i]);
+        });
+        return sum;
+    };
+    for (auto model : {core::KickBodyModel::resonant, core::KickBodyModel::fm, core::KickBodyModel::waveMorph,
+                       core::KickBodyModel::membrane, core::KickBodyModel::analogBlend}) {
+        settings.bodyModel = model;
+        REQUIRE(difference(core::renderKick(settings, 48000.0, 36)) > 10.0);
+    }
+    settings.bodyModel = core::KickBodyModel::classic;
+    settings.bodyFold = 0.8f;
+    REQUIRE(difference(core::renderKick(settings, 48000.0, 36)) > 10.0);
+}
+
+TEST_CASE("Body damping shortens the body independently of the clean sub", "[synth][body]") {
+    core::KickSettings settings{};
+    settings.sweepOctaves = 0.0f;
+    settings.snapOctaves = 0.0f;
+    settings.clickLevel = 0.0f;
+    settings.subLevel = 0.8f;
+    const auto full = core::renderKick(settings, 48000.0, 36);
+    settings.bodyDamping = 1.0f;
+    const auto damped = core::renderKick(settings, 48000.0, 36);
+    double fullEnergy = 0.0, dampedEnergy = 0.0;
+    std::ranges::for_each(std::views::iota(size_t{4800}, size_t{9600}), [&](size_t i) {
+        fullEnergy += std::abs(full[i]);
+        dampedEnergy += std::abs(damped[i]);
+    });
+    REQUIRE(dampedEnergy < fullEnergy * 0.8);
+    REQUIRE(dampedEnergy > fullEnergy * 0.1);
+}
+
+TEST_CASE("Analog blend crossfades between two different kick bodies", "[synth][body]") {
+    core::KickSettings settings{};
+    settings.bodyModel = core::KickBodyModel::analogBlend;
+    settings.bodyColor = 0.0f;
+    const auto round = core::renderKick(settings, 48000.0, 36);
+    settings.bodyColor = 1.0f;
+    const auto punch = core::renderKick(settings, 48000.0, 36);
+    double difference = 0.0;
+    std::ranges::for_each(std::views::iota(size_t{0}, round.size()), [&](size_t i) {
+        difference += std::abs(round[i] - punch[i]);
+    });
+    REQUIRE(difference > 10.0);
+}
+
+TEST_CASE("Body models remain finite at extreme rates and pitches", "[synth][body]") {
+    core::KickSettings settings{};
+    settings.bodyColor = 1.0f;
+    settings.bodyFold = 1.0f;
+    settings.sweepOctaves = 6.0f;
+    settings.snapOctaves = 5.0f;
+    for (const auto model : {core::KickBodyModel::resonant, core::KickBodyModel::fm,
+                             core::KickBodyModel::waveMorph, core::KickBodyModel::membrane, core::KickBodyModel::analogBlend}) {
+        settings.bodyModel = model;
+        for (double rate : {8000.0, 44100.0, 192000.0}) {
+            const auto samples = core::renderKick(settings, rate, 127);
+            REQUIRE_FALSE(samples.empty());
+            REQUIRE(std::ranges::all_of(samples, [](float s) { return std::isfinite(s) && std::abs(s) <= 1.0f; }));
+        }
+    }
+}
+
 TEST_CASE("All chromatic notes tune to exact equal-temperament fundamentals", "[synth]") {
     REQUIRE_THAT(core::noteFrequencyHz(69), WithinAbs(440.0f, 0.001f));
     REQUIRE_THAT(core::noteFrequencyHz(57), WithinAbs(220.0f, 0.001f));

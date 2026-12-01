@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add resonant, FM, wave-morph, membrane, and analog-blend kick bodies, with body color, folding, and damping controls.
+
 ## v3.10.5
 
 - Right-click an EQ note to pick a note in that band.

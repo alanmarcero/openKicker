@@ -121,6 +121,7 @@ constexpr std::array<KickProfile, 56> kProfiles{{
         { params::kAmpEnabled, 0 }, { params::kAmpAttack, 0 }, { params::kAmpDecay, 100 },
         { params::kAmpSustain, 0.8f }, { params::kAmpRelease, 300 },
         { params::kSubOctave, kick.subOctave }, { params::kClickPunch, kick.clickPunch },
+        { params::kBodyModel, 0.0f }, { params::kBodyColor, 0.5f }, { params::kBodyFold, 0.0f }, { params::kBodyDamping, 0.0f },
         { params::kStereoWidth, kick.width },
         { params::kOutput, outputTrimDb(kick.name) },
         { params::kEqLowFreq, params::eqNoteToHz(40) }, { params::kEqLowDb, 0.0f },

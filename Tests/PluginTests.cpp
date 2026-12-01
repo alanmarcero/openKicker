@@ -85,6 +85,63 @@ void checkInteractiveTargets(juce::Component& component) {
 
 using Catch::Matchers::WithinAbs;
 
+TEST_CASE("Body model controls survive a session and factory presets reset them", "[plugin][synth]") {
+    OpenEdmKickProcessor source;
+    setParam(source, "body_model", 2.0f);
+    setParam(source, "body_color", 0.8f);
+    setParam(source, "body_fold", 0.6f);
+    setParam(source, "body_damping", 0.7f);
+    juce::MemoryBlock saved;
+    source.getStateInformation(saved);
+    OpenEdmKickProcessor restored;
+    restored.setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
+    const auto settings = restored.currentSynthSettings();
+    REQUIRE(settings.bodyModel == openedmkick::core::KickBodyModel::fm);
+    REQUIRE_THAT(settings.bodyColor, WithinAbs(0.8f, 0.001f));
+    REQUIRE_THAT(settings.bodyFold, WithinAbs(0.6f, 0.001f));
+    REQUIRE_THAT(settings.bodyDamping, WithinAbs(0.7f, 0.001f));
+    restored.setCurrentProgram(1);
+    REQUIRE(restored.currentSynthSettings().bodyModel == openedmkick::core::KickBodyModel::classic);
+    REQUIRE_THAT(restored.currentSynthSettings().bodyFold, WithinAbs(0.0f, 0.001f));
+}
+
+TEST_CASE("Older sessions default to the original body sound", "[plugin][synth]") {
+    OpenEdmKickProcessor processor;
+    auto legacy = processor.parameters.copyState();
+    for (const auto* id : {"body_model", "body_color", "body_fold", "body_damping"})
+        legacy.removeChild(legacy.getChildWithProperty("id", id), nullptr);
+    setParam(processor, "body_model", 5.0f);
+    setParam(processor, "body_fold", 1.0f);
+    juce::MemoryBlock saved;
+    juce::AudioProcessor::copyXmlToBinary(*legacy.createXml(), saved);
+    processor.setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
+    const auto settings = processor.currentSynthSettings();
+    REQUIRE(settings.bodyModel == openedmkick::core::KickBodyModel::classic);
+    REQUIRE_THAT(settings.bodyFold, WithinAbs(0.0f, 0.001f));
+    REQUIRE_THAT(settings.bodyDamping, WithinAbs(0.0f, 0.001f));
+}
+
+TEST_CASE("The selected body model changes the MIDI-triggered plugin output", "[plugin][synth]") {
+    const auto render = [](float model) {
+        OpenEdmKickProcessor processor;
+        processor.prepareToPlay(48000.0, 4096);
+        setParam(processor, "body_model", model);
+        setParam(processor, "body_color", 0.9f);
+        juce::AudioBuffer<float> audio(2, 4096);
+        juce::MidiBuffer midi;
+        midi.addEvent(juce::MidiMessage::noteOn(1, 36, 1.0f), 0);
+        processor.processBlock(audio, midi);
+        return std::vector<float>(audio.getReadPointer(0), audio.getReadPointer(0) + audio.getNumSamples());
+    };
+    const auto classic = render(0.0f);
+    const auto fm = render(2.0f);
+    double difference = 0.0;
+    std::ranges::for_each(std::views::iota(size_t{0}, classic.size()), [&](size_t i) {
+        difference += std::abs(classic[i] - fm[i]);
+    });
+    REQUIRE(difference > 1.0);
+}
+
 
 
 TEST_CASE("Host play does not invent notes", "[plugin]") {

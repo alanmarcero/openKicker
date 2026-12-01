@@ -44,7 +44,8 @@ OpenEdmKickProcessor::OpenEdmKickProcessor()
               raw(params::kSubOctave), raw(params::kClickPunch), raw(params::kStereoWidth),
               raw(params::kEqLowFreq), raw(params::kEqLowDb), raw(params::kEqMidFreq),
               raw(params::kEqMidDb), raw(params::kEqHighFreq), raw(params::kEqHighDb),
-              raw(params::kKeyTracking)
+              raw(params::kKeyTracking), raw(params::kBodyModel), raw(params::kBodyColor), raw(params::kBodyFold),
+              raw(params::kBodyDamping)
           };
       }()) {
     setLatencySamples(core::KickEngine::kLatencySamples);
@@ -94,7 +95,9 @@ openedmkick::core::KickSettings OpenEdmKickProcessor::currentSynthSettings() con
         values_.lowCutHz->load(),
         values_.ampEnabled->load() > 0.5f, values_.ampAttackMs->load(), values_.ampDecayMs->load(),
         values_.ampSustain->load(), values_.ampReleaseMs->load(),
-        values_.subOctave->load(), values_.clickPunch->load(), values_.keyTracking->load()
+        values_.subOctave->load(), values_.clickPunch->load(), values_.keyTracking->load(),
+        static_cast<core::KickBodyModel>(std::clamp(choice(values_.bodyModel), 0, 5)),
+        values_.bodyColor->load(), values_.bodyFold->load(), values_.bodyDamping->load()
     };
 }
 
