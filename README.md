@@ -36,7 +36,7 @@ The **Layers** pages A–D each add a Kick, Snare, Clap, or Hat voice. Set level
 
 ## Play and automate
 
-Velocity changes the hit level and tone. Notes follow their MIDI pitch; the layer pitch control can transpose each voice. Right-click a control to assign or clear its MIDI CC. The default CCs control output volume (7), expression (11), reverse (20), high-pass sweep (21), low-pass sweep (22), crush (23), stutter (24), gate (25), and brightness (74). CC 120 stops the sound and effect tails. CC 121 resets controller overrides. With **Hold MIDI notes** enabled, a matching note-off starts the release stage.
+Velocity changes the hit level and tone. Notes follow their MIDI pitch. Right-click a control and choose **MIDI CC** to assign or clear a controller. Right-click the panel background to find any parameter, including parameters without a visible control. Custom assignments are saved with the project. Unassigned controllers retain their built-in actions for volume (7), expression (11), reverse (20), high-pass sweep (21), low-pass sweep (22), and brightness (74). CC 120 stops the sound and effect tails. CC 121 resets controller overrides. With **Hold MIDI notes** enabled, a matching note-off starts the release stage.
 
 Protect a section with its lock while browsing presets. Locked controls stay editable, and the lock state saves with the project.
 

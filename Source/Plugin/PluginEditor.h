@@ -13,6 +13,7 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void mouseDown(const juce::MouseEvent&) override;
     bool keyPressed(const juce::KeyPress& key) override;
     void setAdvancedView(bool advanced);
     [[nodiscard]] bool isAdvancedView() const noexcept { return synthPanel_.isAdvancedMode(); }

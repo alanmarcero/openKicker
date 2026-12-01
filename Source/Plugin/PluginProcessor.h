@@ -88,7 +88,7 @@ private:
     openedmkick::core::EngineSettings currentEngineSettings() const noexcept;
     void syncSequencerPresets(
         const std::array<openedmkick::core::AutoSlotSettings, openedmkick::core::kNumAutoSlots>& slots);
-    [[nodiscard]] juce::ValueTree buildSoundTree();
+    [[nodiscard]] juce::ValueTree buildSoundTree(bool includeMidi = false);
     bool recallSound(const void* data, int sizeInBytes, bool loadCompareSlots, bool forceCustom);
     bool changeSound(const juce::String& name, const std::function<bool()>& change);
     void publishUserSample(std::vector<float> samples, double sampleRate, juce::String name);

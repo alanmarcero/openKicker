@@ -777,7 +777,7 @@ TEST_CASE("Parameter and section locks preserve the latest edit through presets"
     REQUIRE_FALSE(processor.routing().isLocked("sub_level"));
 }
 
-TEST_CASE("CC menus expose all controllers and retain factory assignments", "[routing]") {
+TEST_CASE("Every kick parameter can be assigned any MIDI CC", "[routing]") {
     OpenEdmKickProcessor processor;
     REQUIRE(processor.routing().assignment("reverse_on") == -1);
     REQUIRE(processor.routing().assignment("hp_midi_on") == -1);
@@ -794,6 +794,13 @@ TEST_CASE("CC menus expose all controllers and retain factory assignments", "[ro
         if (cc >= 0 && cc < 128) entries[static_cast<size_t>(cc)] = true;
     }
     REQUIRE(std::all_of(entries.begin(), entries.end(), [](bool present) { return present; }));
+
+    for (auto* parameter : processor.getParameters()) {
+        auto* ranged = dynamic_cast<juce::RangedAudioParameter*>(parameter);
+        REQUIRE(ranged != nullptr);
+        processor.routing().assignCc(ranged->paramID, 35);
+        REQUIRE(processor.routing().assignment(ranged->paramID) == 35);
+    }
 }
 
 TEST_CASE("Routing metadata survives state restore without overriding project values", "[routing]") {
@@ -801,6 +808,7 @@ TEST_CASE("Routing metadata survives state restore without overriding project va
     setParam(source, "body_tone", 0.234f);
     source.routing().setLocked("body_tone", true);
     source.routing().assignCc("low_cut_hz", 35);
+    source.setCurrentProgram(1);
     juce::MemoryBlock saved;
     source.getStateInformation(saved);
     OpenEdmKickProcessor restored;
@@ -809,7 +817,25 @@ TEST_CASE("Routing metadata survives state restore without overriding project va
     restored.setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
     REQUIRE_THAT(restored.currentSynthSettings().bodyTone, WithinAbs(0.234f, 0.0001f));
     REQUIRE(restored.routing().isLocked("body_tone"));
-    REQUIRE(restored.routing().assignment("low_cut_hz") == -1);
+    REQUIRE(restored.routing().assignment("low_cut_hz") == 35);
+}
+
+TEST_CASE("A MIDI CC menu assignment marks the project dirty", "[routing][ui]") {
+    struct StateListener final : juce::AudioProcessorListener {
+        int changes = 0;
+        void audioProcessorParameterChanged(juce::AudioProcessor*, int, float) override {}
+        void audioProcessorChanged(juce::AudioProcessor*, const ChangeDetails& details) override {
+            if (details.nonParameterStateChanged) ++changes;
+        }
+    } listener;
+    OpenEdmKickProcessor processor;
+    processor.addListener(&listener);
+    processor.routing().applyMenuChoice("hp_cutoff", 37);
+    processor.routing().applyMenuChoice("hp_cutoff", 37);
+    processor.routing().applyMenuChoice("hp_cutoff", 0);
+    processor.removeListener(&listener);
+    REQUIRE(processor.routing().assignment("hp_cutoff") == 35);
+    REQUIRE(listener.changes == 1);
 }
 
 TEST_CASE("Assigned CC endpoints and discrete values reach runtime without APVTS writes", "[routing]") {
@@ -822,14 +848,48 @@ TEST_CASE("Assigned CC endpoints and discrete values reach runtime without APVTS
     juce::MidiBuffer midi;
     midi.addEvent(juce::MidiMessage::controllerEvent(1, 35, 0), 16);
     processor.processBlock(audio, midi);
-    REQUIRE_THAT(processor.routing().displayValue("limiter_enabled"), WithinAbs(hostLimiter, 0.0001f));
+    REQUIRE_THAT(processor.routing().displayValue("limiter_enabled"), WithinAbs(0.0f, 0.0001f));
     REQUIRE_THAT(processor.routing().displayValue("click_type"), WithinAbs(0.0f, 0.0001f));
     REQUIRE_THAT(processor.parameters.getRawParameterValue("limiter_enabled")->load(), WithinAbs(hostLimiter, 0.0001f));
     midi.clear();
     midi.addEvent(juce::MidiMessage::controllerEvent(1, 35, 127), 0);
     processor.processBlock(audio, midi);
-    REQUIRE_THAT(processor.routing().displayValue("limiter_enabled"), WithinAbs(hostLimiter, 0.0001f));
-    REQUIRE_THAT(processor.routing().displayValue("click_type"), WithinAbs(0.0f, 0.0001f));
+    REQUIRE_THAT(processor.routing().displayValue("limiter_enabled"), WithinAbs(1.0f, 0.0001f));
+    REQUIRE_THAT(processor.routing().displayValue("click_type"), WithinAbs(3.0f, 0.0001f));
+}
+
+TEST_CASE("Assigned cutoff MIDI affects the kick without changing its host parameter", "[routing][midi]") {
+    const auto render = [](int ccValue) {
+        OpenEdmKickProcessor processor;
+        processor.prepareToPlay(48000, 4096);
+        setParam(processor, "lp_cutoff", 20000.0f);
+        processor.routing().assignCc("lp_cutoff", 35);
+        juce::AudioBuffer<float> audio(2, 4096);
+        juce::MidiBuffer midi;
+        midi.addEvent(juce::MidiMessage::controllerEvent(1, 35, ccValue), 0);
+        midi.addEvent(juce::MidiMessage::noteOn(1, 48, static_cast<juce::uint8>(100)), 128);
+        processor.processBlock(audio, midi);
+        REQUIRE(processor.routing().displayValue("lp_cutoff") == (ccValue == 0 ? 40.0f : 20000.0f));
+        REQUIRE(processor.parameters.getRawParameterValue("lp_cutoff")->load() == 20000.0f);
+        return audio.getRMSLevel(0, 128, 3968);
+    };
+    REQUIRE(render(0) < render(127) * 0.65f);
+}
+
+TEST_CASE("Custom CC mappings take precedence over fixed performance controls", "[routing][midi]") {
+    const auto render = [](bool mapped) {
+        OpenEdmKickProcessor processor;
+        processor.prepareToPlay(48000, 1024);
+        if (mapped) processor.routing().assignCc("hp_cutoff", 7);
+        juce::AudioBuffer<float> audio(2, 1024);
+        juce::MidiBuffer midi;
+        midi.addEvent(juce::MidiMessage::controllerEvent(1, 7, 0), 0);
+        midi.addEvent(juce::MidiMessage::noteOn(1, 36, 1.0f), 0);
+        processor.processBlock(audio, midi);
+        return audio.getMagnitude(0, 0, 1024);
+    };
+    REQUIRE(render(false) == 0.0f);
+    REQUIRE(render(true) > 0.01f);
 }
 
 TEST_CASE("Parameter controls show MIDI mirrors without editing host automation", "[routing][ui]") {
@@ -840,10 +900,9 @@ TEST_CASE("Parameter controls show MIDI mirrors without editing host automation"
     REQUIRE(knob.findChildWithID("routing_body_tone") != nullptr);
     processor.routing().assignCc("body_tone", 35);
     const float saved = processor.parameters.getRawParameterValue("body_tone")->load();
-    const float shown = static_cast<float>(knob.slider().getValue());
     processor.routing().applyCc(35, 127);
     knob.refreshMidiMirror();
-    REQUIRE_THAT(static_cast<float>(knob.slider().getValue()), WithinAbs(shown, 0.0001f));
+    REQUIRE_THAT(static_cast<float>(knob.slider().getValue()), WithinAbs(1.0f, 0.0001f));
     REQUIRE_THAT(processor.parameters.getRawParameterValue("body_tone")->load(), WithinAbs(saved, 0.0001f));
 }
 
@@ -927,7 +986,8 @@ TEST_CASE("Routing restores legacy defaults and maps boolean/shared controllers"
     processor.routing().assignCc("amp_enabled", 35);
     processor.routing().assignCc("click_type", 35);
     processor.routing().applyCc(35, 127);
-    REQUIRE_THAT(processor.routing().displayValue("amp_enabled"), WithinAbs(0.0f, 0.0001f));
+    REQUIRE_THAT(processor.routing().displayValue("amp_enabled"), WithinAbs(1.0f, 0.0001f));
+    REQUIRE_THAT(processor.routing().displayValue("click_type"), WithinAbs(3.0f, 0.0001f));
     processor.routing().applyCc(35, 0);
     REQUIRE_THAT(processor.routing().displayValue("amp_enabled"), WithinAbs(0.0f, 0.0001f));
     REQUIRE_THAT(processor.routing().displayValue("click_type"), WithinAbs(0.0f, 0.0001f));
@@ -960,7 +1020,7 @@ TEST_CASE("Mapped CC order controls the following note rather than the preceding
     const auto after = render(false);
     const double difference = std::inner_product(before.begin(), before.end(), after.begin(), 0.0,
         std::plus<>(), [](float a, float b) { return std::abs(a - b); });
-    REQUIRE(difference < 0.001);
+    REQUIRE(difference > 1.0);
 }
 
 

@@ -1,4 +1,5 @@
 #pragma once
+#include <bitset>
 
 #include "AutoSequencer.h"
 #include "Effects.h"
@@ -81,6 +82,7 @@ struct EngineSettings {
     EffectSettings effects{};
     double manualBpm = 0;
     double manualBeatsPerBar = 0;
+    std::bitset<128> assignedControllers;
 };
 
 struct MidiRouting {

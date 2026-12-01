@@ -138,6 +138,8 @@ OpenEdmKickEditor::OpenEdmKickEditor(OpenEdmKickProcessor& processorToEdit)
     };
     addAndMakeVisible(suiteBar_);
     addChildComponent(presetBrowser_);
+    synthPanel_.addMouseListener(this, false);
+    effectsPanel_.addMouseListener(this, false);
     setPage(Page::kick);
     setSize(kEditorWidth, kEditorHeight);
     startTimerHz(30);
@@ -145,8 +147,15 @@ OpenEdmKickEditor::OpenEdmKickEditor(OpenEdmKickProcessor& processorToEdit)
 }
 
 OpenEdmKickEditor::~OpenEdmKickEditor() {
+    synthPanel_.removeMouseListener(this);
+    effectsPanel_.removeMouseListener(this);
     workspace_.setViewedComponent(nullptr);
     setLookAndFeel(nullptr);
+}
+
+void OpenEdmKickEditor::mouseDown(const juce::MouseEvent& event) {
+    if (event.mods.isPopupMenu())
+        processor_.routing().showAllParametersMenu(*this);
 }
 
 void OpenEdmKickEditor::timerCallback() {

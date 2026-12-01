@@ -2,6 +2,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <atomic>
+#include <bitset>
 #include <memory>
 #include <vector>
 
@@ -16,8 +17,11 @@ public:
     bool sectionLocked(const juce::StringArray&) const;
     void assignCc(const juce::String&, int);
     int assignment(const juce::String&) const;
+    std::bitset<128> assignedControllers() const noexcept;
     int defaultAssignment(const juce::String&) const;
     juce::PopupMenu midiMenu(const juce::String&) const;
+    bool applyMenuChoice(const juce::String&, int);
+    void showAllParametersMenu(juce::Component&);
     float displayValue(const juce::String&) const;
     bool isOverridden(const juce::String&) const;
     std::atomic<float>* effectiveRaw(const juce::String&);
@@ -25,8 +29,8 @@ public:
     void clearPerformance() noexcept;
     void saveSample() noexcept;
     void restoreSample() noexcept;
-    void writeState(juce::ValueTree&) const;
-    void restoreState(const juce::ValueTree&);
+    void writeState(juce::ValueTree&, bool includeMidi) const;
+    void restoreState(const juce::ValueTree&, bool includeMidi);
     struct Entry {
         juce::RangedAudioParameter* parameter;
         std::atomic<float>* host;
@@ -45,5 +49,6 @@ private:
     Entry* find(const juce::String&) const;
     void parameterValueChanged(int, float) override;
     void parameterGestureChanged(int, bool) override {}
+    juce::AudioProcessor& processor_;
     std::vector<std::unique_ptr<Entry>> entries_;
 };

@@ -139,6 +139,7 @@ core::EngineSettings OpenEdmKickProcessor::currentEngineSettings() const noexcep
     const int signature = choice(values_.timeSignature);
     settings.manualBpm = isOn(values_.clockSync) ? 0 : static_cast<double>(values_.tempoBpm->load());
     settings.manualBeatsPerBar = (!isOn(values_.clockSync) || signature != 0) ? params::beatsPerBarForSignature(signature) : 0;
+    settings.assignedControllers = routing_.assignedControllers();
 
     return settings;
 }
@@ -206,12 +207,11 @@ void OpenEdmKickProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::
 
     core::MidiRouting routing{
         this,
-        [](void* context, int cc, int, core::EngineSettings& current) noexcept {
-            if (cc == 121) {
-                auto& processor = *static_cast<OpenEdmKickProcessor*>(context);
-                processor.routing_.clearPerformance();
+        [](void* context, int cc, int value, core::EngineSettings& current) noexcept {
+            auto& processor = *static_cast<OpenEdmKickProcessor*>(context);
+            if (cc == 121) processor.routing_.clearPerformance();
+            if (processor.routing_.applyCc(cc, value) || cc == 121)
                 current = processor.currentEngineSettings();
-            }
         },
         [](void* context) noexcept { static_cast<OpenEdmKickProcessor*>(context)->routing_.saveSample(); },
         [](void* context, core::EngineSettings& current) noexcept {
@@ -304,9 +304,9 @@ const juce::String OpenEdmKickProcessor::getProgramName(int index) {
     return presets[static_cast<size_t>(index)].name;
 }
 
-juce::ValueTree OpenEdmKickProcessor::buildSoundTree() {
+juce::ValueTree OpenEdmKickProcessor::buildSoundTree(bool includeMidi) {
     auto state = parameters.copyState();
-    routing_.writeState(state);
+    routing_.writeState(state, includeMidi);
     state.setProperty("program", currentProgram_, nullptr);
     state.setProperty("presetCatalogVersion", openedmkick::presets::kCatalogVersion, nullptr);
     state.setProperty("programCustom", restoredCustomState_.load(), nullptr);
@@ -333,9 +333,8 @@ juce::MemoryBlock OpenEdmKickProcessor::captureSoundState() {
 
 void OpenEdmKickProcessor::getStateInformation(juce::MemoryBlock& destData) {
     const std::scoped_lock lock(stateMutex_);
-    auto state = buildSoundTree();
-    const auto sound = encodeTree(state);
-    ab_.setSlot(ab_.active(), sound);
+    ab_.setSlot(ab_.active(), encodeTree(buildSoundTree()));
+    auto state = buildSoundTree(true);
     state.setProperty("abSlot", ab_.active(), nullptr);
     const auto& other = ab_.slot(1 - ab_.active());
     if (other.getSize() > 0) state.setProperty("abOther", other.toBase64Encoding(), nullptr);
@@ -372,7 +371,7 @@ bool OpenEdmKickProcessor::recallSound(const void* data, int sizeInBytes, bool l
         !hasCurrentCatalog || static_cast<bool>(state.getProperty("programCustom", false)));
     if (forceCustom) restoredCustomState_.store(true);
     parameters.replaceState(state);
-    routing_.restoreState(state);
+    routing_.restoreState(state, loadCompareSlots);
     {
         const std::scoped_lock lock(userPresetMutex_);
         userPresetName_ = state.getProperty("presetName").toString();

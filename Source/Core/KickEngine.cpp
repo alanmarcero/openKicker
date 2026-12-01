@@ -167,7 +167,8 @@ void KickEngine::triggerNote(
         voiceSettings.decayMs = std::clamp(target - attack - voiceSettings.holdMs, 1.0f, 1500.0f);
     }
     ReverseSyncMode reverseMode = settings.effects.reverseMode;
-    if (reverseCcEnabled_ || settings.effects.reverseEnabled) reverseMode = ReverseSyncMode::BeatEnd;
+    if ((reverseCcEnabled_ && !settings.assignedControllers[20]) || settings.effects.reverseEnabled)
+        reverseMode = ReverseSyncMode::BeatEnd;
     const bool reverse = shouldTriggerReverse(reverseMode, reverseCue, samplePpq, beatsPerBar)
         && settings.effects.reverseMix > 0.001f;
     const auto mode = reverseMode == ReverseSyncMode::Off ? ReverseSyncMode::BeatEnd : reverseMode;
@@ -389,8 +390,10 @@ void KickEngine::process(
             raw[0] += voice;
             raw[1] += voice;
         }
-        const bool highPassSync = settings.effects.highPassSyncEnabled || highPassCcEnabled_ || settings.effects.highPassMidi;
-        const bool lowPassSync = settings.effects.lowPassSyncEnabled || lowPassCcEnabled_ || settings.effects.lowPassMidi;
+        const bool highPassSync = settings.effects.highPassSyncEnabled || settings.effects.highPassMidi
+            || (highPassCcEnabled_ && !settings.assignedControllers[21]);
+        const bool lowPassSync = settings.effects.lowPassSyncEnabled || settings.effects.lowPassMidi
+            || (lowPassCcEnabled_ && !settings.assignedControllers[22]);
         const auto syncMotion = [&](int rateIndex) noexcept {
             const double grid = division(rateIndex);
             const double cycle = std::max(0.0, ppq) / grid;
@@ -418,7 +421,9 @@ void KickEngine::process(
             smoothedHighPassHz_ += toneSmooth_ * (highPassTarget - smoothedHighPassHz_);
             smoothedLowPassHz_ += toneSmooth_ * (lowPassTarget - smoothedLowPassHz_);
         }
-        const float brightnessMax = 40.0f + midiBrightness_ * settings.effects.midiBrightness * (ToneFilter::kLowPassBypassHz - 40.0f);
+        const float brightness = settings.assignedControllers[74] ? 1.0f : midiBrightness_;
+        const float brightnessMax = 40.0f + brightness * settings.effects.midiBrightness
+            * (ToneFilter::kLowPassBypassHz - 40.0f);
         const bool effectMemory = settings.effects.reverbMix > 0.001f || settings.effects.distMix > 0.001f
             || settings.effects.compressor.mix > 0.001f;
         const bool filterMemory = smoothedHighPassHz_ > ToneFilter::kHighPassBypassHz + 0.5f
@@ -464,7 +469,9 @@ void KickEngine::process(
                 settings.effects.reverbDamp, settings.effects.reverbGateMs, settings.effects.reverbMix);
             eq_.process(channels[0][sample], rightRef, settings.effects.eq);
         }
-        const float masterGain = settings.effects.outputGain * midiVolume_ * midiExpression_
+        const float volume = settings.assignedControllers[7] ? 1.0f : midiVolume_;
+        const float expression = settings.assignedControllers[11] ? 1.0f : midiExpression_;
+        const float masterGain = settings.effects.outputGain * volume * expression
             * settings.effects.midiVolume * settings.effects.midiExpression;
         std::ranges::for_each(std::views::iota(0, std::min(2, numChannels)), [&](int ch) {
             float scaled = channels[ch][sample] * masterGain;
