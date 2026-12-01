@@ -24,6 +24,35 @@ struct KickProfile {
     float holdMs, decayMs, decayShape, sub, subOctave, lowCutHz, width;
 };
 
+struct SoundDesign {
+    int model;
+    float color, detail, fold, damping, subTail, drive;
+};
+
+// One sound design per named kick, in the same order as the profiles below.
+constexpr std::array<SoundDesign, 56> kSoundDesigns{{
+    // Uplifting
+    {0,.5f,.5f,0,0,0,0}, {1,.35f,.5f,0,.1f,0,0}, {3,.3f,.5f,0,.15f,260,0}, {5,.4f,.5f,0,0,0,0},
+    {6,.6f,.15f,.08f,.15f,0,.12f}, {1,.2f,.5f,0,0,0,0}, {9,.35f,.4f,0,.2f,0,0}, {11,.65f,.5f,.08f,.1f,0,.16f},
+    {10,.32f,.5f,0,.1f,0,0}, {0,.5f,.5f,0,0,0,0}, {6,.55f,.7f,.08f,.2f,0,.12f}, {1,.4f,.5f,0,.12f,0,0},
+    {5,.6f,.5f,0,.2f,0,.08f}, {9,.25f,.25f,0,0,320,0}, {7,.25f,.32f,.05f,.1f,0,.1f}, {1,.22f,.25f,0,.08f,0,0},
+    // Rolling
+    {5,.55f,.5f,0,.3f,0,0}, {11,.75f,.35f,.05f,.25f,0,.1f}, {9,.2f,.35f,0,.2f,280,0}, {3,.45f,.5f,.12f,.35f,0,.14f},
+    {4,.22f,.5f,0,.15f,260,0}, {6,.35f,.3f,.05f,.3f,0,.08f}, {1,.25f,.5f,0,.35f,0,0}, {5,.3f,.5f,.08f,.2f,0,.15f},
+    // Progressive
+    {4,.18f,.5f,0,.08f,300,0}, {1,.25f,.5f,0,.08f,320,0}, {9,.2f,.35f,0,.15f,0,0}, {11,.15f,.25f,0,.12f,440,0},
+    {3,.25f,.5f,0,.1f,300,0}, {9,.12f,.3f,0,.1f,420,0}, {8,.16f,.2f,0,.08f,380,0}, {5,.25f,.5f,0,.2f,0,0},
+    // Psy
+    {7,.32f,.3f,0,.3f,0,0}, {2,.42f,.5f,.12f,.35f,0,.12f}, {6,.5f,.15f,.08f,.25f,0,.08f}, {7,.48f,.45f,.16f,.3f,0,.2f},
+    {1,.5f,.5f,0,.25f,0,0}, {6,.72f,.85f,.18f,.25f,0,.16f}, {11,.8f,.45f,.1f,.2f,0,.1f}, {2,.28f,.5f,0,.35f,0,0},
+    // Tech
+    {7,.5f,.5f,.18f,.25f,0,.24f}, {10,.45f,.3f,.08f,.35f,0,.12f}, {11,.8f,.75f,.15f,.2f,0,.24f}, {6,.7f,.8f,.2f,.3f,0,.2f},
+    {10,.35f,.6f,.1f,.15f,320,.16f}, {7,.25f,.35f,.12f,.2f,0,.16f}, {10,.6f,.7f,.12f,.35f,0,.18f}, {7,.38f,.2f,.2f,.2f,0,.24f},
+    // Classic
+    {9,.25f,.3f,0,.1f,0,0}, {11,.9f,.55f,.06f,.1f,0,.12f}, {5,.65f,.5f,0,.12f,0,.08f}, {9,.2f,.35f,0,.15f,280,0},
+    {11,.7f,.65f,.12f,.12f,0,.2f}, {4,.25f,.5f,0,.1f,300,0}, {9,.15f,.25f,0,.12f,320,0}, {5,.5f,.5f,.05f,.15f,0,.1f}
+}};
+
 constexpr std::array<KickProfile, 56> kProfiles{{
     // Uplifting: punchy, airy, melodic trance kicks
     { "Uplifting / First Light",    ClickType::beater, 2.4f, 33,  0.16f, 0.49f, 142, 3.2f, 12500, 0.34f, 4600, 3.1f, 0.15f, 17, 155, -0.22f, 0.65f, 0.00f, 20, 0.05f },
@@ -98,21 +127,26 @@ constexpr std::array<KickProfile, 56> kProfiles{{
     // These hits were reaching the limiter. The trim keeps that ceiling out of the sound.
     if (std::string_view(name) == "Uplifting / Skyward") return -2.4f;
     if (std::string_view(name) == "Progressive / Undercurrent") return -4.0f;
-    if (std::string_view(name) == "Psy / Short Circuit") return -3.6f;
     if (std::string_view(name) == "Psy / Acid Tick") return -4.0f;
     if (std::string_view(name) == "Tech / Machined") return -3.6f;
     if (std::string_view(name) == "Tech / Pressure Plate") return -4.0f;
     return 0.0f;
 }
 
-[[nodiscard]] FactoryPreset makeFactoryPreset(const KickProfile& kick) {
+[[nodiscard]] FactoryPreset makeFactoryPreset(const KickProfile& kick, const SoundDesign& design) {
+    const int originalModel = design.model <= 5 ? design.model : 0;
+    const int additionalModel = design.model > 5 ? design.model - 5 : 0;
+    const bool needsStableSub = design.model == 4 || design.model == 8 || design.model == 11;
+    const float sub = needsStableSub ? std::max(kick.sub, 0.95f) : kick.sub;
+    const float subOctave = needsStableSub ? 0.0f : kick.subOctave;
+    const float damping = needsStableSub ? std::max(design.damping, 0.9f) : design.damping;
     std::vector<std::pair<juce::String, float>> values{
         { params::kSweepOctaves, kick.sweepOct }, { params::kSweepMs, kick.sweepMs },
         { params::kSweepShape, kick.sweepShape }, { params::kSnapOctaves, kick.sweepOct * 0.47f },
         { params::kSnapMs, kick.clickMs * 0.6f }, { params::kBodyTone, kick.bodyTone },
         { params::kKnockHz, kick.knockHz }, { params::kKnockDb, kick.knockDb },
         { params::kToneHz, kick.toneHz },
-        { params::kSubLevel, kick.sub }, { params::kStartPhase, 0.18f },
+        { params::kSubLevel, sub }, { params::kStartPhase, 0.18f },
         { params::kClickType, static_cast<float>(kick.click) }, { params::kClickLevel, kick.clickLevel },
         { params::kClickHz, kick.clickHz }, { params::kClickMs, kick.clickMs },
         { params::kAttackMs, 0.24f }, { params::kHoldMs, kick.holdMs },
@@ -120,9 +154,16 @@ constexpr std::array<KickProfile, 56> kProfiles{{
         { params::kLowCutHz, kick.lowCutHz },
         { params::kAmpEnabled, 0 }, { params::kAmpAttack, 0 }, { params::kAmpDecay, 100 },
         { params::kAmpSustain, 0.8f }, { params::kAmpRelease, 300 },
-        { params::kSubOctave, kick.subOctave }, { params::kClickPunch, kick.clickPunch },
-        { params::kBodyModel, 0.0f }, { params::kBodyColor, 0.5f }, { params::kBodyFold, 0.0f }, { params::kBodyDamping, 0.0f },
-        { params::kBodyModelExtra, 0.0f }, { params::kBodyDetail, 0.5f }, { params::kSubTailMs, 0.0f },
+        { params::kSubOctave, subOctave }, { params::kClickPunch, kick.clickPunch },
+        { params::kBodyModel, static_cast<float>(originalModel) }, { params::kBodyColor, design.color },
+        { params::kBodyFold, design.fold }, { params::kBodyDamping, damping },
+        { params::kBodyModelExtra, static_cast<float>(additionalModel) }, { params::kBodyDetail, design.detail }, { params::kSubTailMs, design.subTail },
+        { params::kDistType, 0.0f }, { params::kDistDrive, design.drive }, { params::kDistTone, 0.0f }, { params::kDistMix, design.drive * 0.6f },
+        { params::kCompThresh, -14.0f }, { params::kCompRatio, 4.0f }, { params::kCompAttack, 5.0f }, { params::kCompRelease, 80.0f },
+        { params::kCompMakeup, 0.0f }, { params::kCompMix, 0.0f },
+        { params::kReverbSize, 0.65f }, { params::kReverbDecay, 680.0f }, { params::kReverbDamp, 0.4f }, { params::kReverbGate, 0.0f }, { params::kReverbMix, 0.0f },
+        { params::kReverseEnabled, 0.0f }, { params::kReverseMode, 0.0f }, { params::kReverseMix, 1.0f },
+        { params::kHighPassSyncEnabled, 0.0f }, { params::kLowPassSyncEnabled, 0.0f },
         { params::kStereoWidth, kick.width },
         { params::kOutput, outputTrimDb(kick.name) },
         { params::kEqLowFreq, params::eqNoteToHz(40) }, { params::kEqLowDb, 0.0f },
@@ -139,7 +180,8 @@ const std::vector<FactoryPreset>& factoryPresets() {
     static const std::vector<FactoryPreset> presets = [] {
         std::vector<FactoryPreset> result;
         result.reserve(kProfiles.size());
-        std::ranges::transform(kProfiles, std::back_inserter(result), makeFactoryPreset);
+        for (size_t index = 0; index < kProfiles.size(); ++index)
+            result.push_back(makeFactoryPreset(kProfiles[index], kSoundDesigns[index]));
         return result;
     }();
     return presets;

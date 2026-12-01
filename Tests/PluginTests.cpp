@@ -100,7 +100,7 @@ TEST_CASE("Body model controls survive a session and factory presets reset them"
     REQUIRE_THAT(settings.bodyColor, WithinAbs(0.8f, 0.001f));
     REQUIRE_THAT(settings.bodyFold, WithinAbs(0.6f, 0.001f));
     REQUIRE_THAT(settings.bodyDamping, WithinAbs(0.7f, 0.001f));
-    restored.setCurrentProgram(1);
+    restored.setCurrentProgram(0);
     REQUIRE(restored.currentSynthSettings().bodyModel == openedmkick::core::KickBodyModel::classic);
     REQUIRE_THAT(restored.currentSynthSettings().bodyFold, WithinAbs(0.0f, 0.001f));
 }
@@ -158,7 +158,7 @@ TEST_CASE("Additional kick models and sub tail restore without changing the orig
     restored.setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
     REQUIRE(restored.currentSynthSettings().bodyModel == openedmkick::core::KickBodyModel::crossFm);
     REQUIRE_THAT(restored.currentSynthSettings().subTailMs, WithinAbs(700.0f, 0.1f));
-    restored.setCurrentProgram(1);
+    restored.setCurrentProgram(0);
     REQUIRE(restored.currentSynthSettings().bodyModel == openedmkick::core::KickBodyModel::classic);
     REQUIRE_THAT(restored.currentSynthSettings().subTailMs, WithinAbs(0.0f, 0.1f));
 }
@@ -718,6 +718,53 @@ TEST_CASE("All 56 trance kick presets load and report valid program names", "[pl
     std::ranges::sort(names);
     REQUIRE(std::ranges::adjacent_find(names) == names.end());
     REQUIRE(presets.size() == 56u);
+}
+
+TEST_CASE("Factory kicks cover the expanded engines and recall their effects", "[plugin][presets]") {
+    OpenEdmKickProcessor processor;
+    std::array<bool, 12> used{};
+    bool hasFold = false, hasLongSub = false, hasDrive = false;
+    for (int index = 0; index < processor.getNumPrograms(); ++index) {
+        setParam(processor, "dist_mix", 1.0f);
+        processor.setCurrentProgram(index);
+        const auto settings = processor.currentSynthSettings();
+        used[static_cast<size_t>(settings.bodyModel)] = true;
+        hasFold = hasFold || settings.bodyFold > 0.05f;
+        hasLongSub = hasLongSub || settings.subTailMs > settings.decayMs;
+        hasDrive = hasDrive || processor.parameters.getRawParameterValue("dist_mix")->load() > 0.05f;
+        REQUIRE(processor.parameters.getRawParameterValue("dist_mix")->load() < 0.99f);
+    }
+    REQUIRE(std::ranges::all_of(used, [](bool present) { return present; }));
+    REQUIRE(hasFold);
+    REQUIRE(hasLongSub);
+    REQUIRE(hasDrive);
+}
+
+TEST_CASE("Sessions from the old factory catalog retain their sound as custom", "[plugin][presets][state]") {
+    OpenEdmKickProcessor processor;
+    auto legacy = processor.parameters.copyState();
+    legacy.setProperty("presetCatalogVersion", 7, nullptr);
+    legacy.getChildWithProperty("id", "decay_ms").setProperty("value", 347.0f, nullptr);
+    juce::MemoryBlock saved;
+    juce::AudioProcessor::copyXmlToBinary(*legacy.createXml(), saved);
+    processor.setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
+    REQUIRE(processor.hasRestoredCustomState());
+    REQUIRE_THAT(processor.currentSynthSettings().decayMs, WithinAbs(347.0f, 0.01f));
+}
+
+TEST_CASE("Factory sounds reset unlocked performance effects", "[plugin][presets]") {
+    OpenEdmKickProcessor processor;
+    for (const char* id : {"reverse_on", "reverse_mode", "hp_sync_on", "lp_sync_on", "comp_mix", "reverb_mix"})
+        setParam(processor, id, 1.0f);
+    processor.setCurrentProgram(1);
+    for (const char* id : {"reverse_on", "reverse_mode", "hp_sync_on", "lp_sync_on", "comp_mix", "reverb_mix"}) {
+        CAPTURE(id);
+        REQUIRE_THAT(processor.parameters.getRawParameterValue(id)->load(), WithinAbs(0.0f, 0.001f));
+    }
+    setParam(processor, "reverse_on", 1.0f);
+    processor.routing().setLocked("reverse_on", true);
+    processor.setCurrentProgram(2);
+    REQUIRE_THAT(processor.parameters.getRawParameterValue("reverse_on")->load(), WithinAbs(1.0f, 0.001f));
 }
 
 TEST_CASE("Factory trance one-shots have a defined attack, tuned sub and short tail", "[plugin][presets][audio]") {

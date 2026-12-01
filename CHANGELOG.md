@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Redesign all 56 factory kicks around the expanded body engines, with tuned low ends, longer sub tails, and per-sound drive.
+
 - Add wavetable, cross-FM, coupled head, twin-T, modal drum, and dual 808/909-style kick models, plus an independent sub tail.
 
 - Add resonant, FM, wave-morph, membrane, and analog-blend kick bodies, with body color, folding, and damping controls.

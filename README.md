@@ -14,7 +14,7 @@ The drum badge pulses on each quarter note. It follows the host playhead, tempo 
 
 ## Shape the kick
 
-Choose a style under **Preset**, then press **Audition C2** to hear a hit. **Previous** and **Next** step through the preset browser list from any page. The 56 factory kicks come in six dance styles: 16 Uplifting and eight each of Rolling, Progressive, Psy, Tech, and Classic. Try *First Light* for a firm beater, *Velvet Sub* for a soft attack, or *Triplet* for a running bass line.
+Choose a style under **Preset**, then press **Audition C2** to hear a hit. **Previous** and **Next** step through the preset browser list from any page. The 56 redesigned factory kicks come in six dance styles: 16 Uplifting and eight each of Rolling, Progressive, Psy, Tech, and Classic. They use all 12 body models, with selected kicks adding longer sub tails and drive. Loading a factory kick recalls its unlocked sound and effects settings. Try *First Light* for a firm beater, *Velvet Sub* for a soft attack, or *Triplet* for a running bass line.
 
 Drag **Drag hit** onto a track or the desktop to bounce the last note and velocity, including layers and the effect tail, as a WAV.
 
