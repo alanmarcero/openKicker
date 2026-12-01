@@ -74,12 +74,18 @@ void ParameterControl::mouseDown(const juce::MouseEvent& event) {
     }
     juce::PopupMenu menu;
     menu.addSubMenu("MIDI CC", routing.midiMenu(id_));
+    menu.addSubMenu("Lock MIDI CC", routing.actionMidiMenu("lock:" + id_, 1000));
     menu.addItem(200, routing.isLocked(id_) ? "Unlock for presets" : "Lock for presets");
     menu.addItem(201, "Reset to default");
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this),
         [safe = juce::Component::SafePointer<ParameterControl>(this)](int selected) {
             if (safe == nullptr || selected == 0) return;
             auto& model = static_cast<OpenEdmKickProcessor&>(safe->state_.processor).routing();
+            if (selected >= 1001 && selected <= 1129) {
+                model.applyActionMenuChoice("lock:" + safe->id_, selected - 1000);
+                safe->refresh();
+                return;
+            }
             model.applyMenuChoice(safe->id_, selected);
             if (selected == 200) model.setLocked(safe->id_, !model.isLocked(safe->id_));
             if (selected == 201) {
@@ -112,13 +118,18 @@ void ParameterControl::refresh() {
 SectionLock::SectionLock(Apvts& state, juce::String name, juce::StringArray ids, juce::String sectionTitle)
     : state_(state), ids_(std::move(ids)), sectionTitle_(std::move(sectionTitle)) {
     setComponentID("section_lock_" + name);
+    static_cast<OpenEdmKickProcessor&>(state_.processor).routing().registerSectionAction(getComponentID(), ids_);
     setTooltip("Keep this section’s settings when choosing another factory sound.");
     setColour(juce::TextButton::buttonOnColourId, theme::kViolet);
     onClick = [this] { static_cast<OpenEdmKickProcessor&>(state_.processor).routing().toggleSection(ids_); timerCallback(); };
     startTimerHz(10);
     timerCallback();
 }
-void SectionLock::bind(juce::StringArray ids) { ids_ = std::move(ids); timerCallback(); }
+void SectionLock::bind(juce::StringArray ids) {
+    ids_ = std::move(ids);
+    static_cast<OpenEdmKickProcessor&>(state_.processor).routing().registerSectionAction(getComponentID(), ids_);
+    timerCallback();
+}
 void SectionLock::timerCallback() {
     const bool locked = static_cast<OpenEdmKickProcessor&>(state_.processor).routing().sectionLocked(ids_);
     const auto text = locked ? "Unlock section" : "Lock section";
@@ -193,8 +204,9 @@ void Knob::showEffectiveText(const juce::String& text) {
 void Knob::resized() {
     auto area = getLocalBounds();
     auto group = area.withSizeKeepingCentre(std::min(area.getWidth(), 156), area.getHeight());
-    routing_->setBounds(group.removeFromRight(kRoutingHeight).removeFromBottom(kRoutingHeight));
+    routing_->setBounds(group.getRight() - kRoutingHeight, group.getBottom() - kRoutingHeight, kRoutingHeight, kRoutingHeight);
     title_.setBounds(group.removeFromTop(kLabelHeight));
+    group.removeFromRight(kRoutingHeight);
     const int boxHeight = std::min(kKnobValueHeight, std::max(0, group.getHeight() / 4));
     slider_.setTextBoxStyle(juce::Slider::TextBoxBelow, false, std::min(78, group.getWidth()), boxHeight);
     slider_.setBounds(group.withSizeKeepingCentre(std::min(124, group.getWidth()), std::min(104, group.getHeight())));

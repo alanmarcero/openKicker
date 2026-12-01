@@ -21,15 +21,16 @@ void styleTool(juce::TextButton& button, const juce::String& id, const juce::Str
 }
 } // namespace
 
-DragExportButton::DragExportButton(const juce::String& text) : juce::TextButton(text) {}
+DragExportButton::DragExportButton(const juce::String& text) : MidiActionButton(text) {}
 
 void DragExportButton::mouseDown(const juce::MouseEvent& event) {
+    if (event.mods.isPopupMenu()) return;
     dragged_ = false;
-    juce::TextButton::mouseDown(event);
+    MidiActionButton::mouseDown(event);
 }
 
 void DragExportButton::mouseDrag(const juce::MouseEvent& event) {
-    if (dragged_ || event.getDistanceFromDragStart() < 8 || !onRender) return;
+    if (event.mods.isPopupMenu() || dragged_ || event.getDistanceFromDragStart() < 8 || !onRender) return;
     dragged_ = true;
     const auto file = onRender();
     if (!file.existsAsFile()) return;
@@ -43,7 +44,7 @@ void DragExportButton::mouseUp(const juce::MouseEvent& event) {
         setState(buttonNormal);
         return;
     }
-    juce::TextButton::mouseUp(event);
+    MidiActionButton::mouseUp(event);
 }
 
 SuiteBar::SuiteBar() {
@@ -63,7 +64,7 @@ SuiteBar::SuiteBar() {
     drag_.setColour(juce::TextButton::textColourOffId, kInk);
     slotA_.setClickingTogglesState(false);
     slotB_.setClickingTogglesState(false);
-    for (auto* button : { &undo_, &redo_, &slotA_, &slotB_, &copyAtoB_, &copyBtoA_, static_cast<juce::TextButton*>(&drag_), &presets_ })
+    for (auto* button : { &undo_, &redo_, &slotA_, &slotB_, &copyAtoB_, &copyBtoA_, static_cast<MidiActionButton*>(&drag_), &presets_ })
         addAndMakeVisible(button);
     undo_.onClick = [this] { if (actions_.undo) actions_.undo(); refresh(); };
     redo_.onClick = [this] { if (actions_.redo) actions_.redo(); refresh(); };

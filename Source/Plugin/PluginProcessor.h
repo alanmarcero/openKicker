@@ -11,9 +11,10 @@
 #include <vector>
 #include <juce_audio_processors/juce_audio_processors.h>
 
-class OpenEdmKickProcessor : public juce::AudioProcessor {
+class OpenEdmKickProcessor : public juce::AudioProcessor, private juce::Timer {
 public:
     OpenEdmKickProcessor();
+    ~OpenEdmKickProcessor() override;
 
     void prepareToPlay(double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
@@ -72,6 +73,7 @@ public:
 
     juce::AudioProcessorValueTreeState parameters;
     ParameterRouting& routing() noexcept { return routing_; }
+    void dispatchMidiActions();
 
     std::atomic<float> displayPeak{ 0.0f };
     std::atomic<float> displayAutoPhase{ 0.0f };
@@ -85,6 +87,7 @@ public:
     std::atomic<uint32_t> displayTriggerCount{ 0 };
 
 private:
+    void timerCallback() override { dispatchMidiActions(); }
     openedmkick::core::EngineSettings currentEngineSettings() const noexcept;
     void syncSequencerPresets(
         const std::array<openedmkick::core::AutoSlotSettings, openedmkick::core::kNumAutoSlots>& slots);

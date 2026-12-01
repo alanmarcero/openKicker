@@ -299,7 +299,7 @@ TEST_CASE("Editor shows the new sound pages and current MIDI note", "[plugin][ui
     }
 }
 
-TEST_CASE("Dials stay at least 40 px and controls do not overlap at the default size", "[plugin][ui][layout]") {
+TEST_CASE("Dials and controls fit across supported window sizes", "[plugin][ui][layout]") {
     juce::ScopedJuceInitialiser_GUI gui;
     OpenEdmKickProcessor processor;
     std::unique_ptr<juce::AudioProcessorEditor> editor(processor.createEditor());
@@ -323,16 +323,19 @@ TEST_CASE("Dials stay at least 40 px and controls do not overlap at the default 
         });
     };
     const std::array<std::pair<bool, float>, 3> views{ { { false, 0.0f }, { false, 1.0f }, { true, 0.0f } } };
-    std::ranges::for_each(views, [&](const auto& view) {
-        setParam(processor, "amp_enabled", view.second);
-        native->setAdvancedView(view.first);
-        std::ranges::for_each(std::array{ "kick", "fx" }, [&](const char* page) {
-            dynamic_cast<juce::TextButton*>(native->findChildWithID(juce::String("page_") + page))->onClick();
-            visit(visit, *native);
-            checkInteractiveTargets(*native);
+    for (const auto [width, height] : std::array{std::pair{900, 570}, std::pair{1080, 764}, std::pair{1600, 1280}}) {
+        native->setSize(width, height);
+        std::ranges::for_each(views, [&](const auto& view) {
+            setParam(processor, "amp_enabled", view.second);
+            native->setAdvancedView(view.first);
+            std::ranges::for_each(std::array{ "kick", "fx" }, [&](const char* page) {
+                CAPTURE(width, height, view.first, page);
+                dynamic_cast<juce::TextButton*>(native->findChildWithID(juce::String("page_") + page))->onClick();
+                visit(visit, *native);
+                checkInteractiveTargets(*native);
+            });
         });
-    });
-    CHECK(native->getHeight() == 764);
+    }
     CHECK(dials > 100);
 }
 
@@ -981,6 +984,45 @@ TEST_CASE("A MIDI CC menu assignment marks the project dirty", "[routing][ui]") 
     REQUIRE(listener.changes == 1);
 }
 
+TEST_CASE("MIDI action assignments trigger audition at the CC sample and persist", "[routing][actions]") {
+    OpenEdmKickProcessor source;
+    source.routing().assignActionCc("audition", 35);
+    REQUIRE(source.routing().actionAssignment("audition") == 35);
+    source.prepareToPlay(48000, 512);
+    juce::AudioBuffer<float> audio(2, 512);
+    juce::MidiBuffer midi;
+    midi.addEvent(juce::MidiMessage::controllerEvent(1, 35, 127), 128);
+    source.processBlock(audio, midi);
+    REQUIRE(source.displayTriggerCount.load() == 1);
+    REQUIRE_THAT(audio.getMagnitude(0, 0, 128), WithinAbs(0.0f, 0.000001f));
+    REQUIRE(audio.getMagnitude(0, 192, 320) > 0.01f);
+    juce::MemoryBlock state;
+    source.getStateInformation(state);
+    OpenEdmKickProcessor restored;
+    restored.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+    REQUIRE(restored.routing().actionAssignment("audition") == 35);
+}
+
+TEST_CASE("MIDI button actions fire on press and work with no editor open", "[routing][actions]") {
+    OpenEdmKickProcessor processor;
+    processor.routing().assignActionCc("nextPreset", 40);
+    processor.prepareToPlay(48000, 64);
+    juce::AudioBuffer<float> audio(2, 64);
+    const auto send = [&](int value) {
+        juce::MidiBuffer midi;
+        midi.addEvent(juce::MidiMessage::controllerEvent(1, 40, value), 0);
+        processor.processBlock(audio, midi);
+        processor.dispatchMidiActions();
+    };
+    send(127);
+    REQUIRE(processor.getCurrentProgram() == 1);
+    send(127);
+    REQUIRE(processor.getCurrentProgram() == 1);
+    send(0);
+    send(127);
+    REQUIRE(processor.getCurrentProgram() == 2);
+}
+
 TEST_CASE("Assigned CC endpoints and discrete values reach runtime without APVTS writes", "[routing]") {
     OpenEdmKickProcessor processor;
     processor.prepareToPlay(48000, 64);
@@ -1473,4 +1515,124 @@ TEST_CASE("EQ bands snap to chromatic notes across two octaves", "[plugin][eq][n
     CHECK(noteMenu.getNumItems() == params::kEqLowMaxMidi - params::kEqLowMinMidi + 1);
     CHECK(suite::eq::midiFromNoteItem(8, 1, params::kEqLowMinMidi, params::kEqLowMaxMidi) == 28);
     CHECK_FALSE(suite::eq::midiFromNoteItem(0, 1, params::kEqLowMinMidi, params::kEqLowMaxMidi).has_value());
+}
+
+TEST_CASE("Choice text fits at supported editor widths", "[plugin][ui][layout]") {
+    juce::ScopedJuceInitialiser_GUI gui;
+    OpenEdmKickProcessor processor;
+    std::unique_ptr<juce::AudioProcessorEditor> editor(processor.createEditor());
+    auto& native = dynamic_cast<OpenEdmKickEditor&>(*editor);
+    const auto visit = [&](auto&& self, juce::Component& parent) -> void {
+        for (auto* child : parent.getChildren()) {
+            if (!child->isVisible()) continue;
+            if (dynamic_cast<openedmkick::ui::Knob*>(&parent) || dynamic_cast<openedmkick::ui::Choice*>(&parent)) {
+                if (auto* label = dynamic_cast<juce::Label*>(child); label && label->getText().isNotEmpty()) {
+                    CAPTURE(native.getWidth(), label->getText(), label->getWidth());
+                    CHECK(juce::GlyphArrangement::getStringWidthInt(label->getFont(), label->getText()) <= label->getWidth());
+                }
+            }
+            if (auto* combo = dynamic_cast<juce::ComboBox*>(child); combo && combo->getComponentID() != "factoryPreset") {
+                const auto font = combo->getLookAndFeel().getComboBoxFont(*combo);
+                for (int i = 0; i < combo->getNumItems(); ++i) {
+                    CAPTURE(native.getWidth(), combo->getComponentID(), combo->getItemText(i), combo->getWidth());
+                    CHECK(juce::GlyphArrangement::getStringWidthInt(font, combo->getItemText(i)) <= combo->getWidth() - 25);
+                }
+            }
+            self(self, *child);
+        }
+    };
+    for (const int width : {900, 1080, 1600}) {
+        native.setSize(width, 764);
+        for (bool advanced : {false, true}) {
+            native.setAdvancedView(advanced);
+            for (const auto* page : {"page_kick", "page_fx"}) {
+                dynamic_cast<juce::Button*>(findId(native, page))->onClick();
+                visit(visit, native);
+            }
+        }
+    }
+}
+
+TEST_CASE("Section lock MIDI assignments survive reopening with no editor", "[plugin][midi][ui]") {
+    juce::ScopedJuceInitialiser_GUI gui;
+    OpenEdmKickProcessor source;
+    std::unique_ptr<juce::AudioProcessorEditor> editor(source.createEditor());
+    source.routing().assignActionCc("section_lock_body", 44);
+    juce::MemoryBlock state;
+    source.getStateInformation(state);
+    editor.reset();
+    OpenEdmKickProcessor restored;
+    restored.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+    REQUIRE(restored.routing().actionAssignment("section_lock_body") == 44);
+    restored.prepareToPlay(48000, 128);
+    juce::AudioBuffer<float> audio(2, 128);
+    juce::MidiBuffer midi;
+    midi.addEvent(juce::MidiMessage::controllerEvent(1, 44, 127), 0);
+    restored.processBlock(audio, midi);
+    restored.dispatchMidiActions();
+    REQUIRE(restored.routing().isLocked("body_model"));
+    REQUIRE(restored.routing().isLocked("body_model_extra"));
+}
+
+TEST_CASE("Right click does not press a MIDI action button", "[plugin][midi][ui]") {
+    juce::ScopedJuceInitialiser_GUI gui;
+    suite::MidiActionButton button("Action");
+    button.setSize(100, 40);
+    const auto now = juce::Time::getCurrentTime();
+    const juce::Point<float> point(10.0f, 10.0f);
+    juce::MouseEvent event(juce::Desktop::getInstance().getMainMouseSource(), point,
+        juce::ModifierKeys(juce::ModifierKeys::rightButtonModifier), 0, 0, 0, 0, 0,
+        &button, &button, now, point, now, 1, false);
+    int clicks = 0;
+    button.onClick = [&] { ++clicks; };
+    button.mouseDown(event);
+    CHECK_FALSE(button.isDown());
+    button.mouseDrag(event);
+    CHECK_FALSE(button.isDown());
+    button.mouseUp(event);
+    CHECK(clicks == 0);
+}
+
+TEST_CASE("Every action button has a MIDI assignment", "[plugin][midi][ui]") {
+    juce::ScopedJuceInitialiser_GUI gui;
+    OpenEdmKickProcessor processor;
+    std::unique_ptr<juce::AudioProcessorEditor> editor(processor.createEditor());
+    auto& native = dynamic_cast<OpenEdmKickEditor&>(*editor);
+    int count = 0;
+    const auto visit = [&](auto&& self, juce::Component& parent) -> void {
+        for (auto* child : parent.getChildren()) {
+            if (auto* button = dynamic_cast<suite::MidiActionButton*>(child)) {
+                CAPTURE(button->getComponentID());
+                CHECK(processor.routing().hasAction(button->getComponentID()));
+                ++count;
+            }
+            self(self, *child);
+        }
+    };
+    for (const auto* page : {"page_kick", "page_fx"}) {
+        dynamic_cast<juce::Button*>(findId(native, page))->onClick();
+        visit(visit, native);
+    }
+    CHECK(count >= 35);
+}
+
+TEST_CASE("MIDI action processing allocates nothing and controls an open editor", "[plugin][midi][ui][realtime]") {
+    juce::ScopedJuceInitialiser_GUI gui;
+    OpenEdmKickProcessor processor;
+    auto* editor = dynamic_cast<OpenEdmKickEditor*>(processor.createEditorIfNeeded());
+    REQUIRE(editor != nullptr);
+    REQUIRE_FALSE(editor->isAdvancedView());
+    processor.routing().assignActionCc("viewToggle", 45);
+    processor.prepareToPlay(48000, 64);
+    juce::AudioBuffer<float> audio(2, 64);
+    juce::MidiBuffer midi;
+    midi.addEvent(juce::MidiMessage::controllerEvent(1, 45, 127), 0);
+    size_t allocations = 0;
+    callbackAllocations = &allocations;
+    processor.processBlock(audio, midi);
+    callbackAllocations = nullptr;
+    REQUIRE(allocations == 0);
+    processor.dispatchMidiActions();
+    REQUIRE(editor->isAdvancedView());
+    delete editor;
 }

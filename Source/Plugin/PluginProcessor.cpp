@@ -67,7 +67,10 @@ OpenEdmKickProcessor::OpenEdmKickProcessor()
     };
     history_->onParameterChange = [this] { presetEdited_.store(true); };
     ab_.seed(captureSoundState());
+    routing_.onActionAssigned = [this] { if (!isTimerRunning()) startTimerHz(30); };
 }
+
+OpenEdmKickProcessor::~OpenEdmKickProcessor() { stopTimer(); }
 
 void OpenEdmKickProcessor::prepareToPlay(double sampleRate, int samplesPerBlock) {
     const std::scoped_lock lock(stateMutex_);
@@ -75,6 +78,35 @@ void OpenEdmKickProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
     engine_.prepare(sampleRate);
     midiEventScratch_.reserve(kMaxMidiEvents);
     juce::ignoreUnused(samplesPerBlock);
+}
+
+void OpenEdmKickProcessor::dispatchMidiActions() {
+    juce::String id;
+    while (routing_.popAction(id)) {
+        if (id.startsWith("lock:")) {
+            const auto parameterId = id.substring(5);
+            routing_.setLocked(parameterId, !routing_.isLocked(parameterId));
+            continue;
+        }
+        if (routing_.performSectionAction(id)) continue;
+        if (auto* editor = dynamic_cast<OpenEdmKickEditor*>(getActiveEditor())) {
+            if (editor->performMidiAction(id)) continue;
+        }
+        if (id == "prevPreset" || id == "nextPreset") {
+            const int direction = id == "nextPreset" ? 1 : -1;
+            setCurrentProgram((getCurrentProgram() + direction + getNumPrograms()) % getNumPrograms());
+        }
+        if (id == "undo") undo();
+        if (id == "redo") redo();
+        if (id == "abA") selectAbSlot(0);
+        if (id == "abB") selectAbSlot(1);
+        if (id == "copyAtoB") copyAbSlot(true);
+        if (id == "copyBtoA") copyAbSlot(false);
+        if (id == "dragHit") {
+            const auto file = renderHitToTemporaryWav();
+            if (file.existsAsFile()) file.revealToUser();
+        }
+    }
 }
 
 bool OpenEdmKickProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const {
@@ -179,7 +211,7 @@ void OpenEdmKickProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::
     midiEventScratch_.clear();
     const int lastSample = std::max(0, buffer.getNumSamples() - 1);
     std::ranges::for_each(midi, [&](const juce::MidiMessageMetadata& metadata) {
-        if (midiEventScratch_.size() >= kMaxMidiEvents - 1) return;
+        if (midiEventScratch_.size() >= kMaxMidiEvents - 2) return;
         const auto message = metadata.getMessage();
         const int sample = std::clamp(metadata.samplePosition, 0, lastSample);
         if (message.isNoteOn() && message.getFloatVelocity() > 0.0f) {
@@ -197,7 +229,14 @@ void OpenEdmKickProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::
         }
         if (!message.isController()) return;
         const int controller = message.getControllerNumber();
-        midiEventScratch_.emplace_back(core::MidiCcEvent{ sample, controller, message.getControllerValue() });
+        const int value = message.getControllerValue();
+        midiEventScratch_.emplace_back(core::MidiCcEvent{ sample, controller, value });
+        if (routing_.captureActionCc(controller, value)) {
+            midiEventScratch_.emplace_back(core::MidiTrigger{ sample, core::kDefaultMidiNote, 1.0f, true });
+            displayMidiNote.store(core::kDefaultMidiNote, std::memory_order_relaxed);
+            displayMidiHz.store(core::noteFrequencyHz(core::kDefaultMidiNote), std::memory_order_relaxed);
+            displayVelocity.store(1.0f, std::memory_order_relaxed);
+        }
     });
 
     if (auditionPending_.exchange(false)) {

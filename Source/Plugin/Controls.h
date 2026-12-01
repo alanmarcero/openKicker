@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Parameters.h"
+#include "suite/MidiActionButton.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -34,7 +35,7 @@ private:
     bool attachChildren_ = true;
 };
 
-class SectionLock final : public juce::TextButton, private juce::Timer {
+class SectionLock final : public suite::MidiActionButton, private juce::Timer {
 public:
     SectionLock(Apvts&, juce::String name, juce::StringArray ids, juce::String sectionTitle = {});
     const juce::StringArray& parameterIds() const noexcept { return ids_; }

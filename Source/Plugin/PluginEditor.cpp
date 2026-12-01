@@ -33,6 +33,25 @@ void styleTab(juce::TextButton& button, const juce::String& id) {
 
 } // namespace
 
+class MidiActionBinding final : private juce::MouseListener {
+public:
+    MidiActionBinding(juce::Button& button, ParameterRouting& routing)
+        : button_(&button), routing_(routing), id_(button.getComponentID()) { button.addMouseListener(this, false); }
+    ~MidiActionBinding() override { if (button_ != nullptr) button_->removeMouseListener(this); }
+private:
+    void mouseDown(const juce::MouseEvent& event) override {
+        if (!event.mods.isPopupMenu() || button_ == nullptr) return;
+        auto safe = button_;
+        auto* routing = &routing_;
+        const auto id = id_;
+        routing_.actionMidiMenu(id_).showMenuAsync(juce::PopupMenu::Options().withTargetComponent(button_),
+            [safe, routing, id](int choice) { if (safe != nullptr) routing->applyActionMenuChoice(id, choice); });
+    }
+    juce::Component::SafePointer<juce::Button> button_;
+    ParameterRouting& routing_;
+    juce::String id_;
+};
+
 OpenEdmKickEditor::OpenEdmKickEditor(OpenEdmKickProcessor& processorToEdit)
     : AudioProcessorEditor(processorToEdit),
       processor_(processorToEdit),
@@ -141,6 +160,20 @@ OpenEdmKickEditor::OpenEdmKickEditor(OpenEdmKickProcessor& processorToEdit)
     synthPanel_.addMouseListener(this, false);
     effectsPanel_.addMouseListener(this, false);
     setPage(Page::kick);
+    juce::StringArray bound;
+    const auto bindActions = [this, &bound](auto&& self, juce::Component& component) -> void {
+        if (auto* button = dynamic_cast<suite::MidiActionButton*>(&component)) {
+            const auto id = button->getComponentID();
+            if (processor_.routing().hasAction(id) && !bound.contains(id)) {
+                actionBindings_.push_back(std::make_unique<MidiActionBinding>(*button, processor_.routing()));
+                bound.add(id);
+            }
+        }
+        for (auto* child : component.getChildren()) self(self, *child);
+    };
+    bindActions(bindActions, *this);
+    bindActions(bindActions, synthPanel_);
+    bindActions(bindActions, effectsPanel_);
     setSize(kEditorWidth, kEditorHeight);
     startTimerHz(30);
     syncPresetBox();
@@ -151,6 +184,25 @@ OpenEdmKickEditor::~OpenEdmKickEditor() {
     effectsPanel_.removeMouseListener(this);
     workspace_.setViewedComponent(nullptr);
     setLookAndFeel(nullptr);
+}
+
+bool OpenEdmKickEditor::performMidiAction(const juce::String& id) {
+    if (id == "dragHit") {
+        const auto file = processor_.renderHitToTemporaryWav();
+        if (file.existsAsFile()) file.revealToUser();
+        return true;
+    }
+    const auto find = [&id](auto&& self, juce::Component& component) -> juce::Button* {
+        if (component.getComponentID() == id) return dynamic_cast<juce::Button*>(&component);
+        for (auto* child : component.getChildren()) if (auto* button = self(self, *child)) return button;
+        return nullptr;
+    };
+    auto* button = find(find, *this);
+    if (button == nullptr) button = find(find, synthPanel_);
+    if (button == nullptr) button = find(find, effectsPanel_);
+    if (button == nullptr) return false;
+    if (button->isEnabled() && button->onClick) button->onClick();
+    return true;
 }
 
 void OpenEdmKickEditor::mouseDown(const juce::MouseEvent& event) {
@@ -220,11 +272,13 @@ void OpenEdmKickEditor::paint(juce::Graphics& g) {
         kickArtwork_->drawWithin(g, drum, juce::RectanglePlacement::centred, 0.83f + 0.17f * pulse);
     }
     g.setColour(theme::kText);
-    g.setFont(juce::FontOptions(26.0f, juce::Font::bold));
-    g.drawText("openEDMKick", 72, 12, 190, 30, juce::Justification::centredLeft);
+    const juce::Font titleFont(juce::FontOptions(26.0f, juce::Font::bold));
+    g.setFont(titleFont);
+    const int titleWidth = juce::GlyphArrangement::getStringWidthInt(titleFont, "openEDMKick");
+    g.drawText("openEDMKick", 72, 12, titleWidth + 2, 30, juce::Justification::centredLeft);
     g.setColour(theme::kText.withAlpha(0.75f));
     g.setFont(juce::FontOptions(14.0f, juce::Font::bold));
-    g.drawText("v" JucePlugin_VersionString, 214, 17, 58, 24, juce::Justification::centredLeft);
+    g.drawText("v" JucePlugin_VersionString, 72 + titleWidth + 8, 17, 58, 24, juce::Justification::centredLeft);
     g.setColour(theme::kTextDim);
     g.setFont(juce::FontOptions(13.0f));
     g.drawText("Tuned drum synthesizer", 73, 40, 175, 18, juce::Justification::centredLeft);

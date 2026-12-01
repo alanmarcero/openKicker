@@ -30,7 +30,7 @@ Switch on **Hold MIDI notes** beside the waveform to play openEDMKick as a pitch
 
 The clean sub starts at the played pitch and blends into the body's phase as the dive settles. This keeps the low end consistent as you change notes. **Knock** now boosts its selected frequency band cleanly without adding distortion.
 
-**Body model** selects the original Classic voice, Resonant, FM, Wave morph, Membrane, or Analog blend. **More models** adds Wavetable, Cross FM, Coupled head, Twin-T, Modal drum, and an 808/909-style mix; set it to Off to use Body model. In Advanced controls, **Body color** and **Body detail** shape the selected model, **Body fold** adds harmonics, and **Body damping** shortens the body. **Sub tail** sets a separate decay for the sub beyond the body. Existing sessions and factory presets retain the original sound. See [kick synthesis research](docs/kick-techniques.md) for the source techniques and differences.
+**Body model** selects the original Classic voice, Resonant, FM, Wave morph, Membrane, or Analog blend. **More models** adds Wavetable, Cross FM, Coupled head, Twin-T, Modal drum, and an 808/909-style mix; set it to Off to use Body model. In Advanced controls, **Body color** and **Body detail** shape the selected model, **Body fold** adds harmonics, and **Body damping** shortens the body. **Sub tail** sets a separate decay for the sub beyond the body. Existing sessions retain their saved sound. See [kick synthesis research](docs/kick-techniques.md) for the source techniques and differences.
 
 ## Add drum layers
 
@@ -38,7 +38,7 @@ The **Layers** pages A–D each add a Kick, Snare, Clap, or Hat voice. Set level
 
 ## Play and automate
 
-Velocity changes the hit level and tone. Notes follow their MIDI pitch. Right-click a control and choose **MIDI CC** to assign or clear a controller. Right-click the panel background to find any parameter, including parameters without a visible control. Custom assignments are saved with the project. Unassigned controllers retain their built-in actions for volume (7), expression (11), reverse (20), high-pass sweep (21), low-pass sweep (22), and brightness (74). CC 120 stops the sound and effect tails. CC 121 resets controller overrides. With **Hold MIDI notes** enabled, a matching note-off starts the release stage.
+Velocity changes the hit level and tone. Notes follow their MIDI pitch. Right-click a control and choose **MIDI CC** to assign or clear a controller. Right-click the panel background to find any parameter, including parameters without a visible control. Right-click a button to assign its action, or right-click the background and open **Button actions** to reach disabled buttons and individual locks. Button actions trigger when a controller crosses 64; send a value below 64 before the next press. Assignments are saved with the project. Page, browser, and preset-editing actions require the editor to be open. MIDI export renders the hit and reveals the WAV in Finder. Unassigned controllers retain their built-in actions for volume (7), expression (11), reverse (20), high-pass sweep (21), low-pass sweep (22), and brightness (74). CC 120 stops the sound and effect tails. CC 121 resets controller overrides. With **Hold MIDI notes** enabled, a matching note-off starts the release stage.
 
 Protect a section with its lock while browsing presets. Locked controls stay editable, and the lock state saves with the project.
 

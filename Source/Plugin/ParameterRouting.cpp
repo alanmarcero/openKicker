@@ -2,6 +2,25 @@
 #include <algorithm>
 
 ParameterRouting::ParameterRouting(juce::AudioProcessorValueTreeState& state) : processor_(state.processor) {
+    const auto addAction = [this](juce::String id, juce::String title) {
+        auto entry = std::make_unique<ActionEntry>();
+        entry->id = std::move(id);
+        entry->title = std::move(title);
+        actions_.push_back(std::move(entry));
+    };
+    for (const auto& action : std::to_array<std::pair<const char*, const char*>>({
+             {"audition", "Audition C2"}, {"prevPreset", "Previous preset"}, {"nextPreset", "Next preset"},
+             {"undo", "Undo"}, {"redo", "Redo"}, {"abA", "Compare A"}, {"abB", "Compare B"},
+             {"copyAtoB", "Copy A to B"}, {"copyBtoA", "Copy B to A"}, {"dragHit", "Export hit"},
+             {"presets", "Preset browser"}, {"page_kick", "Kick page"}, {"page_fx", "Effects page"},
+             {"viewToggle", "Advanced controls"}, {"presetSave", "Save preset"}, {"presetRename", "Rename preset"},
+             {"presetDelete", "Delete preset"}, {"section_lock_dive", "Lock pitch dive"},
+             {"section_lock_body", "Lock body"}, {"section_lock_transient", "Lock transient"},
+             {"section_lock_tail", "Lock one-shot tail"}, {"section_lock_adsr", "Lock MIDI envelope"},
+             {"section_lock_output", "Lock output"}, {"section_lock_fx_0", "Lock reverse"},
+             {"section_lock_fx_1", "Lock drive"}, {"section_lock_fx_2", "Lock compressor"},
+             {"section_lock_fx_3", "Lock reverb and filters"} }))
+        addAction(action.first, action.second);
     for (auto* parameter : state.processor.getParameters()) {
         auto* ranged = dynamic_cast<juce::RangedAudioParameter*>(parameter);
         if (ranged == nullptr) continue;
@@ -11,6 +30,7 @@ ParameterRouting::ParameterRouting(juce::AudioProcessorValueTreeState& state) : 
         entry->effective.store(entry->host->load());
         entry->cc.store(defaultAssignment(ranged->paramID));
         entries_.push_back(std::move(entry));
+        addAction("lock:" + ranged->paramID, "Lock " + ranged->getName(128));
         ranged->addListener(this);
     }
 }
@@ -65,6 +85,10 @@ std::bitset<128> ParameterRouting::assignedControllers() const noexcept {
         const int cc = entry->cc.load(std::memory_order_relaxed);
         if (cc >= 0) controllers[static_cast<size_t>(cc)] = true;
     }
+    for (const auto& action : actions_) {
+        const int cc = action->cc.load(std::memory_order_relaxed);
+        if (cc >= 0) controllers[static_cast<size_t>(cc)] = true;
+    }
     return controllers;
 }
 
@@ -89,14 +113,97 @@ bool ParameterRouting::applyMenuChoice(const juce::String& id, int choice) {
     return true;
 }
 
+ParameterRouting::ActionEntry* ParameterRouting::findAction(const juce::String& id) const {
+    for (const auto& action : actions_) if (action->id == id) return action.get();
+    return nullptr;
+}
+void ParameterRouting::registerSectionAction(const juce::String& id, const juce::StringArray& targets) {
+    if (auto* action = findAction(id)) action->targets = targets;
+}
+bool ParameterRouting::performSectionAction(const juce::String& id) {
+    if (auto* action = findAction(id); action != nullptr && !action->targets.isEmpty()) {
+        toggleSection(action->targets);
+        return true;
+    }
+    return false;
+}
+void ParameterRouting::assignActionCc(const juce::String& id, int cc) {
+    if (auto* action = findAction(id)) {
+        const int assigned = std::clamp(cc, -1, 127);
+        if (action->cc.exchange(assigned) == assigned) return;
+        action->pressed.store(false);
+        if (assigned >= 0 && onActionAssigned) onActionAssigned();
+        processor_.updateHostDisplay(juce::AudioProcessor::ChangeDetails{}.withNonParameterStateChanged(true));
+    }
+}
+int ParameterRouting::actionAssignment(const juce::String& id) const {
+    if (auto* action = findAction(id)) return action->cc.load();
+    return -1;
+}
+bool ParameterRouting::hasAction(const juce::String& id) const { return findAction(id) != nullptr; }
+
+juce::PopupMenu ParameterRouting::actionMidiMenu(const juce::String& id, int offset) const {
+    juce::PopupMenu menu;
+    const int selected = actionAssignment(id);
+    menu.addItem(offset + 1, "Unassigned", true, selected == -1);
+    for (int cc = 0; cc < 128; ++cc) menu.addItem(offset + cc + 2, "CC " + juce::String(cc), true, selected == cc);
+    return menu;
+}
+bool ParameterRouting::applyActionMenuChoice(const juce::String& id, int choice) {
+    if (choice < 1 || choice > 129 || !hasAction(id)) return false;
+    assignActionCc(id, choice - 2);
+    return true;
+}
+
+bool ParameterRouting::captureActionCc(int controller, int value) noexcept {
+    bool audition = false;
+    for (size_t index = 0; index < actions_.size(); ++index) {
+        auto& action = *actions_[index];
+        if (action.cc.load(std::memory_order_relaxed) != controller) continue;
+        const bool high = value >= 64;
+        const bool wasHigh = action.pressed.exchange(high, std::memory_order_relaxed);
+        if (!high || wasHigh) continue;
+        if (index == 0) { audition = true; continue; }
+        const unsigned write = actionWrite_.load(std::memory_order_relaxed);
+        if (write - actionRead_.load(std::memory_order_acquire) >= kActionQueueSize) continue;
+        actionQueue_[write % kActionQueueSize] = static_cast<unsigned>(index);
+        actionWrite_.store(write + 1, std::memory_order_release);
+    }
+    return audition;
+}
+
+bool ParameterRouting::popAction(juce::String& id) noexcept {
+    const unsigned read = actionRead_.load(std::memory_order_relaxed);
+    if (read == actionWrite_.load(std::memory_order_acquire)) return false;
+    id = actions_[actionQueue_[read % kActionQueueSize]]->id;
+    actionRead_.store(read + 1, std::memory_order_release);
+    return true;
+}
+
 void ParameterRouting::showAllParametersMenu(juce::Component& target) {
     juce::PopupMenu menu;
     menu.addSectionHeader("MIDI CC assignments");
     for (size_t index = 0; index < entries_.size(); ++index)
         menu.addItem(static_cast<int>(index + 1), entries_[index]->parameter->getName(128));
+    juce::PopupMenu actionMenu, locks;
+    for (size_t index = 0; index < actions_.size(); ++index) {
+        auto& destination = actions_[index]->id.startsWith("lock:") ? locks : actionMenu;
+        destination.addItem(static_cast<int>(1000 + index), actions_[index]->title);
+    }
+    actionMenu.addSubMenu("Individual parameter locks", locks);
+    menu.addSubMenu("Button actions", actionMenu);
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&target),
         [this, safe = juce::Component::SafePointer<juce::Component>(&target)](int choice) {
-            if (safe == nullptr || choice <= 0 || static_cast<size_t>(choice) > entries_.size()) return;
+            if (safe == nullptr || choice <= 0) return;
+            if (choice >= 1000 && static_cast<size_t>(choice - 1000) < actions_.size()) {
+                const auto id = actions_[static_cast<size_t>(choice - 1000)]->id;
+                actionMidiMenu(id).showMenuAsync(juce::PopupMenu::Options().withTargetComponent(safe.getComponent()),
+                    [this, safe, id](int selection) {
+                        if (safe != nullptr) applyActionMenuChoice(id, selection);
+                    });
+                return;
+            }
+            if (static_cast<size_t>(choice) > entries_.size()) return;
             const auto id = entries_[static_cast<size_t>(choice - 1)]->parameter->paramID;
             midiMenu(id).showMenuAsync(juce::PopupMenu::Options().withTargetComponent(safe.getComponent()),
                 [this, safe, id](int selection) {
@@ -152,6 +259,7 @@ void ParameterRouting::restoreLocked(const std::vector<LockedValue>& values) {
 }
 void ParameterRouting::writeState(juce::ValueTree& state, bool includeMidi) const {
     state.removeChild(state.getChildWithName("ParameterRouting"), nullptr);
+    state.removeChild(state.getChildWithName("MidiActions"), nullptr);
     juce::ValueTree metadata("ParameterRouting");
     for (const auto& entry : entries_) {
         juce::ValueTree parameter("Parameter");
@@ -162,6 +270,19 @@ void ParameterRouting::writeState(juce::ValueTree& state, bool includeMidi) cons
         metadata.appendChild(parameter, nullptr);
     }
     state.appendChild(metadata, nullptr);
+    if (includeMidi) {
+        juce::ValueTree actionState("MidiActions");
+        for (const auto& action : actions_) {
+            const int cc = action->cc.load();
+            if (cc < 0) continue;
+            juce::ValueTree mapping("Action");
+            mapping.setProperty("id", action->id, nullptr);
+            mapping.setProperty("cc", cc, nullptr);
+            if (!action->targets.isEmpty()) mapping.setProperty("targets", action->targets.joinIntoString("\n"), nullptr);
+            actionState.appendChild(mapping, nullptr);
+        }
+        state.appendChild(actionState, nullptr);
+    }
 }
 void ParameterRouting::restoreState(const juce::ValueTree& state, bool includeMidi) {
     const auto metadata = state.getChildWithName("ParameterRouting");
@@ -171,6 +292,18 @@ void ParameterRouting::restoreState(const juce::ValueTree& state, bool includeMi
             parameter = metadata.getChildWithProperty("id", "limiter");
         entry->locked.store(parameter.getProperty("locked", false));
         if (includeMidi) assignCc(entry->parameter->paramID, parameter.getProperty("cc", -1));
+    }
+    if (includeMidi) {
+        const auto saved = state.getChildWithName("MidiActions");
+        bool assigned = false;
+        for (const auto& action : actions_) {
+            const auto mapping = saved.getChildWithProperty("id", action->id);
+            action->cc.store(std::clamp(static_cast<int>(mapping.getProperty("cc", -1)), -1, 127));
+            assigned = assigned || action->cc.load() >= 0;
+            action->pressed.store(false);
+            if (mapping.hasProperty("targets")) action->targets = juce::StringArray::fromLines(mapping.getProperty("targets").toString());
+        }
+        if (assigned && onActionAssigned) onActionAssigned();
     }
     clearPerformance();
 }

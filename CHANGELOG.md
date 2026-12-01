@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add project-saved MIDI CC assignments for action buttons and locks, and prevent clipped control labels and model names at smaller window sizes.
+
 - Redesign all 56 factory kicks around the expanded body engines, with tuned low ends, longer sub tails, and per-sound drive.
 
 - Add wavetable, cross-FM, coupled head, twin-T, modal drum, and dual 808/909-style kick models, plus an independent sub tail.

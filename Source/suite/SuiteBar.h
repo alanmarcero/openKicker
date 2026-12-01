@@ -1,6 +1,7 @@
 #pragma once
 
 #include "PresetLibrary.h"
+#include "MidiActionButton.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -8,7 +9,7 @@
 
 namespace suite {
 
-class DragExportButton : public juce::TextButton {
+class DragExportButton : public MidiActionButton {
 public:
     explicit DragExportButton(const juce::String& text = "Drag hit");
     std::function<juce::File()> onRender;
@@ -44,14 +45,14 @@ public:
 
 private:
     SuiteActions actions_;
-    juce::TextButton undo_{ "Undo" };
-    juce::TextButton redo_{ "Redo" };
-    juce::TextButton slotA_{ "A" };
-    juce::TextButton slotB_{ "B" };
-    juce::TextButton copyAtoB_{ "A to B" };
-    juce::TextButton copyBtoA_{ "B to A" };
+    MidiActionButton undo_{ "Undo" };
+    MidiActionButton redo_{ "Redo" };
+    MidiActionButton slotA_{ "A" };
+    MidiActionButton slotB_{ "B" };
+    MidiActionButton copyAtoB_{ "A to B" };
+    MidiActionButton copyBtoA_{ "B to A" };
     DragExportButton drag_{ "Drag hit" };
-    juce::TextButton presets_{ "Presets" };
+    MidiActionButton presets_{ "Presets" };
 };
 
 class PresetBrowser : public juce::Component, private juce::ListBoxModel, private juce::Timer {
@@ -90,9 +91,9 @@ private:
     juce::TextEditor search_;
     juce::TextEditor name_;
     juce::ListBox list_{ "presetList", this };
-    juce::TextButton save_{ "Save" };
-    juce::TextButton rename_{ "Rename" };
-    juce::TextButton remove_{ "Delete" };
+    MidiActionButton save_{ "Save" };
+    MidiActionButton rename_{ "Rename" };
+    MidiActionButton remove_{ "Delete" };
     juce::Label status_{ {}, {} };
     juce::TextButton* armed_ = nullptr;
     int selected_ = -1;

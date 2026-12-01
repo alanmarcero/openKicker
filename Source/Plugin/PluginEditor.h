@@ -5,6 +5,8 @@
 #include "PluginProcessor.h"
 #include "suite/SuiteBar.h"
 
+class MidiActionBinding;
+
 class OpenEdmKickEditor final : public juce::AudioProcessorEditor,
                                 private juce::Timer {
 public:
@@ -16,6 +18,7 @@ public:
     void mouseDown(const juce::MouseEvent&) override;
     bool keyPressed(const juce::KeyPress& key) override;
     void setAdvancedView(bool advanced);
+    bool performMidiAction(const juce::String& id);
     [[nodiscard]] bool isAdvancedView() const noexcept { return synthPanel_.isAdvancedMode(); }
 
 private:
@@ -30,18 +33,19 @@ private:
     float lastDrawnBeat_ = -1.0f;
     juce::Viewport workspace_;
     juce::ComboBox presetBox_;
-    juce::TextButton auditionBtn_{"Audition C2"};
-    juce::TextButton prevPresetBtn_{"<"};
-    juce::TextButton nextPresetBtn_{">"};
-    juce::TextButton viewToggleBtn_{"Advanced controls"};
-    juce::TextButton kickTab_{"Kick"};
-    juce::TextButton effectsTab_{"Effects"};
+    suite::MidiActionButton auditionBtn_{"Audition C2"};
+    suite::MidiActionButton prevPresetBtn_{"<"};
+    suite::MidiActionButton nextPresetBtn_{">"};
+    suite::MidiActionButton viewToggleBtn_{"Advanced controls"};
+    suite::MidiActionButton kickTab_{"Kick"};
+    suite::MidiActionButton effectsTab_{"Effects"};
     suite::SuiteBar suiteBar_;
     suite::PresetBrowser presetBrowser_;
     openedmkick::ui::KickSynthPanel synthPanel_;
     openedmkick::ui::EffectsPanel effectsPanel_;
     juce::TooltipWindow tooltipWindow_;
     Page page_ = Page::kick;
+    std::vector<std::unique_ptr<MidiActionBinding>> actionBindings_;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(OpenEdmKickEditor)
 };

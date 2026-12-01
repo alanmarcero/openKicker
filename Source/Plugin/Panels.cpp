@@ -301,10 +301,10 @@ std::array<juce::Rectangle<int>, 7> KickSynthPanel::sections() const {
     }
     auto top = area.removeFromTop((area.getHeight() - gap) / 2);
     area.removeFromTop(gap);
-    const int half = (area.getWidth() - kCardGap) / 2;
-    const auto dive = top.removeFromLeft(half);
-    // The transient row holds six controls, so it gets 60% of the width.
-    const auto transient = area.removeFromLeft((area.getWidth() - kCardGap) * 3 / 5);
+    const int diveWidth = (area.getWidth() - kCardGap) * 42 / 100;
+    const auto dive = top.removeFromLeft(diveWidth);
+    // Give the transient row enough room while keeping the MIDI envelope usable.
+    const auto transient = area.removeFromLeft((area.getWidth() - kCardGap) * 58 / 100);
     const auto tail = area.withTrimmedLeft(kCardGap);
     if (!advancedMode_ && heldNotes_) adsr = tail;
     return { dive, top.withTrimmedLeft(kCardGap), transient, tail, adsr, output, scope };
@@ -338,7 +338,14 @@ void KickSynthPanel::resized() {
     ampEnabled_.setBounds(mode.withTrimmedTop(18).reduced(8, 0));
     waveform_.setBounds(scope.withTrimmedRight(kCardGap));
     placeRow(cards[0], 0, rows, { &sweepOctaves_, &sweepMs_, &sweepShape_, &keyTracking_ });
-    placeRow(cards[1], 0, advancedMode_ ? 3 : 1, { &bodyModel_, &bodyModelExtra_, &subLevel_, &knockDb_, &bodyTone_ });
+    {
+        const int rowCount = advancedMode_ ? 3 : 1;
+        const int innerHeight = std::max(0, cards[1].getHeight() - kCardHeader - 4);
+        auto row = juce::Rectangle<int>(cards[1].getX() + 8, cards[1].getY() + kCardHeader,
+                                        cards[1].getWidth() - 16, innerHeight / rowCount);
+        layoutWeightedRow(row, { {&bodyModel_, 1.4f}, {&bodyModelExtra_, 1.4f},
+                                 {&subLevel_, 1.0f}, {&knockDb_, 1.0f}, {&bodyTone_, 1.0f} }, 1);
+    }
     {
         const int innerTop = cards[2].getY() + kCardHeader;
         const int innerHeight = std::max(0, cards[2].getHeight() - kCardHeader - 4);
@@ -559,7 +566,8 @@ void EffectsPanel::resized() {
         sectionLocks_[i]->setBounds(14, cards[i].getY() + 48, kSectionLockWidth, kSectionLockHeight);
         cards[i] = cards[i].withTrimmedLeft(154).reduced(8, 8);
     });
-    layoutRow(cards[0], { &reverseEnabled_, &reverseMode_, &reverseMix_, &clockSync_, &tempo_, &timeSig_ });
+    layoutWeightedRow(cards[0], { {&reverseEnabled_, 1.0f}, {&reverseMode_, 1.3f}, {&reverseMix_, 1.0f},
+                                  {&clockSync_, 1.0f}, {&tempo_, 1.0f}, {&timeSig_, 1.0f} }, 4);
     layoutRow(cards[1], { &distType_, &distDrive_, &distTone_, &distMix_ });
     layoutRow(cards[2], { &compThresh_, &compRatio_, &compMix_, &compAttack_, &compRelease_, &compMakeup_ });
     if (!advancedMode_) {
