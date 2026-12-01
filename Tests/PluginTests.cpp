@@ -749,7 +749,7 @@ TEST_CASE("Factory kicks cover the expanded engines and recall their effects", "
 TEST_CASE("Sessions from the old factory catalog retain their sound as custom", "[plugin][presets][state]") {
     OpenEdmKickProcessor processor;
     auto legacy = processor.parameters.copyState();
-    legacy.setProperty("presetCatalogVersion", 7, nullptr);
+    legacy.setProperty("presetCatalogVersion", 8, nullptr);
     legacy.getChildWithProperty("id", "decay_ms").setProperty("value", 347.0f, nullptr);
     juce::MemoryBlock saved;
     juce::AudioProcessor::copyXmlToBinary(*legacy.createXml(), saved);
@@ -811,16 +811,43 @@ TEST_CASE("Factory trance one-shots have a defined attack, tuned sub and short t
     }
 }
 
+TEST_CASE("Factory room reflections remain audible on repeated hits", "[plugin][presets][audio]") {
+    OpenEdmKickProcessor wet, dry;
+    constexpr int rate = 48000, samplesPerBeat = rate / 2;
+    juce::AudioBuffer<float> room(2, samplesPerBeat), reference(2, samplesPerBeat);
+    int rooms = 0;
+    for (int index = 0; index < wet.getNumPrograms(); ++index) {
+        wet.setCurrentProgram(index);
+        if (wet.parameters.getRawParameterValue("reverb_mix")->load() <= 0.0f) continue;
+        CAPTURE(wet.getProgramName(index));
+        ++rooms;
+        dry.setCurrentProgram(index);
+        setParam(dry, "reverb_mix", 0.0f);
+        wet.prepareToPlay(rate, samplesPerBeat);
+        dry.prepareToPlay(rate, samplesPerBeat);
+        for (int beat = 0; beat < 3; ++beat) {
+            juce::MidiBuffer midi;
+            midi.addEvent(juce::MidiMessage::noteOn(1, 36, 1.0f), 0);
+            auto midiCopy = midi;
+            wet.processBlock(room, midi);
+            dry.processBlock(reference, midiCopy);
+            room.addFrom(0, 0, reference, 0, 0, samplesPerBeat, -1.0f);
+            CHECK(room.getMagnitude(0, rate / 25, rate / 10) > 0.005f);
+        }
+    }
+    REQUIRE(rooms > 0);
+}
+
 TEST_CASE("Factory kicks stay off the limiter and in a usable level range", "[plugin][presets][quality]") {
     constexpr int rate = 48000;
-    OpenEdmKickProcessor processor;
     juce::AudioBuffer<float> hit(2, rate / 2);
-    processor.prepareToPlay(rate, hit.getNumSamples());
     float minPeak = 10.0f;
     float maxPeak = 0.0f;
     float minRms = 10.0f;
     float maxRms = 0.0f;
-    for (int index = 0; index < processor.getNumPrograms(); ++index) {
+    for (int index = 0; index < openedmkick::presets::kFactoryProgramCount; ++index) {
+        OpenEdmKickProcessor processor;
+        processor.prepareToPlay(rate, hit.getNumSamples());
         processor.setCurrentProgram(index);
         juce::MidiBuffer midi;
         midi.addEvent(juce::MidiMessage::noteOn(1, 36, 1.0f), 0);

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Retune 32 factory kicks for their named attacks, tails, room reflections, and drive character.
+
 - Add 56 factory kicks in seven new styles, bringing the bank to 112.
 
 - Add project-saved MIDI CC assignments for action buttons and locks, and prevent clipped control labels and model names at smaller window sizes.
