@@ -123,6 +123,128 @@ constexpr std::array<KickProfile, 56> kProfiles{{
     { "Classic / Final Press",      ClickType::beater, 2.2f, 34,  0.20f, 0.50f, 150, 5.0f,  9200, 0.36f, 4050, 3.5f, 0.28f, 18, 152, -0.26f, 0.70f, 0.10f, 24, 0.12f }
 }};
 
+struct KickPatch {
+    KickProfile profile;
+    SoundDesign design;
+};
+
+constexpr KickPatch kExpansion[] {
+    { { "House / Felt Hammer", ClickType::beater, 1.75f, 42, -0.12f, 0.28f, 112, 3.4f, 4900, 0.30f, 2550, 4.6f, 0.14f, 27, 196, -0.24f, 0.79f, 0.08f, 20, 0.02f },
+      { 1, 0.31f, 0.5f, 0, 0.14f, 0, 0 } },
+    { { "House / Jacking Point", ClickType::tick, 2.68f, 23, 0.42f, 0.57f, 173, 5.9f, 11900, 0.46f, 6100, 1.8f, 0.46f, 11, 126, -0.39f, 0.67f, 0, 25, 0.09f },
+      { 5, 0.72f, 0.5f, 0.08f, 0.22f, 0, 0.16f } },
+    { { "House / Loft Floor", ClickType::analog, 1.55f, 44, -0.19f, 0.27f, 106, 3.7f, 4100, 0.18f, 2040, 4.7f, 0.08f, 30, 228, -0.17f, 0.86f, 0.18f, 20, 0 },
+      { 9, 0.37f, 0.26f, 0, 0.07f, 315, 0.04f } },
+    { { "House / Plastic Cup", ClickType::noise, 2.35f, 20, 0.49f, 0.62f, 206, 5.3f, 10100, 0.34f, 7300, 2.4f, 0.38f, 12, 118, -0.44f, 0.64f, 0, 27, 0.17f },
+      { 10, 0.36f, 0.66f, 0.09f, 0.38f, 0, 0.12f } },
+    { { "House / Four Corners", ClickType::beater, 2.45f, 36, 0.15f, 0.53f, 148, 5.1f, 8900, 0.4f, 4040, 3.7f, 0.34f, 21, 165, -0.27f, 0.73f, 0.07f, 22, 0.06f },
+      { 11, 0.66f, 0.37f, 0.05f, 0.16f, 0, 0.12f } },
+    { { "House / Warm Wax", ClickType::analog, 1.82f, 31, -0.06f, 0.36f, 126, 3.1f, 5700, 0.27f, 2720, 4.1f, 0.11f, 25, 182, -0.23f, 0.78f, 0.19f, 21, 0.07f },
+      { 3, 0.22f, 0.5f, 0.04f, 0.12f, 240, 0.06f } },
+    { { "House / Back Booth", ClickType::beater, 1.48f, 44, -0.14f, 0.26f, 111, 2.5f, 7200, 0.32f, 3200, 3.5f, 0.19f, 18, 147, -0.31f, 1, 0, 23, 0.05f },
+      { 4, 0.16f, 0.5f, 0, 1, 0, 0 } },
+    { { "House / Roof Terrace", ClickType::tick, 2.82f, 28, 0.36f, 0.59f, 164, 4.7f, 13400, 0.43f, 6840, 2.7f, 0.38f, 16, 161, -0.29f, 0.71f, 0.06f, 22, 0.22f },
+      { 6, 0.58f, 0.52f, 0.06f, 0.18f, 0, 0.1f } },
+    { { "Garage / Skipped Step", ClickType::tick, 2.48f, 19, 0.56f, 0.44f, 166, 4.4f, 12200, 0.49f, 6600, 1.4f, 0.46f, 8, 106, -0.48f, 0.70f, 0, 30, 0.08f },
+      { 0, 0.5f, 0.5f, 0, 0.24f, 0, 0 } },
+    { { "Garage / Rubber Heel", ClickType::beater, 2.05f, 36, -0.05f, 0.40f, 128, 4.8f, 6400, 0.35f, 2910, 3.8f, 0.27f, 19, 153, -0.36f, 0.77f, 0.12f, 22, 0.03f },
+      { 1, 0.52f, 0.5f, 0.03f, 0.17f, 0, 0.07f } },
+    { { "Garage / Ghost Stamp", ClickType::analog, 1.34f, 24, -0.15f, 0.19f, 104, 1.8f, 3400, 0.14f, 1720, 2.5f, 0.06f, 9, 108, -0.38f, 0.85f, 0, 24, 0 },
+      { 9, 0.19f, 0.43f, 0, 0.22f, 0, 0 } },
+    { { "Garage / Latch", ClickType::noise, 3.02f, 17, 0.61f, 0.53f, 192, 6.4f, 14400, 0.53f, 8100, 1.5f, 0.51f, 10, 114, -0.43f, 0.64f, 0, 29, 0.15f },
+      { 7, 0.28f, 0.54f, 0.05f, 0.36f, 0, 0.13f } },
+    { { "Garage / Sub Shuffle", ClickType::analog, 1.68f, 33, -0.12f, 0.24f, 93, 4.3f, 3800, 0.2f, 2210, 3.4f, 0.1f, 23, 161, -0.26f, 0.89f, 0.26f, 20, 0.02f },
+      { 11, 0.24f, 0.31f, 0, 0.18f, 238, 0.04f } },
+    { { "Garage / Swing Gate", ClickType::beater, 2.54f, 27, 0.33f, 0.5f, 152, 4.6f, 9700, 0.39f, 4580, 2.9f, 0.39f, 13, 130, -0.41f, 0.78f, 0, 27, 0.11f },
+      { 3, 0.45f, 0.5f, 0.06f, 0.3f, 0, 0.09f } },
+    { { "Garage / Heel Toe", ClickType::tick, 2.18f, 22, 0.26f, 0.34f, 142, 3.6f, 8400, 0.41f, 4780, 1.7f, 0.32f, 11, 121, -0.37f, 0.75f, 0.05f, 25, 0.05f },
+      { 5, 0.47f, 0.5f, 0, 0.28f, 0, 0.08f } },
+    { { "Garage / Pirate Radio", ClickType::noise, 2.77f, 31, 0.23f, 0.69f, 181, 6.3f, 7400, 0.42f, 3700, 4.2f, 0.43f, 17, 148, -0.25f, 0.68f, 0.09f, 23, 0.14f },
+      { 6, 0.69f, 0.79f, 0.15f, 0.3f, 0, 0.22f } },
+    { { "Breaks / Chopped Heel", ClickType::beater, 2.73f, 24, 0.4f, 0.56f, 173, 4.9f, 8800, 0.50f, 4490, 3.0f, 0.44f, 12, 127, -0.42f, 0.73f, 0, 26, 0.08f },
+      { 10, 0.47f, 0.34f, 0.08f, 0.38f, 0, 0.13f } },
+    { { "Breaks / Cardboard Box", ClickType::noise, 1.96f, 28, 0.08f, 0.49f, 222, 5.7f, 4850, 0.34f, 2980, 5.2f, 0.23f, 16, 130, -0.35f, 0.71f, 0, 26, 0.12f },
+      { 10, 0.55f, 0.24f, 0.05f, 0.4f, 0, 0.12f } },
+    { { "Breaks / Turnaround", ClickType::tick, 2.84f, 21, 0.46f, 0.48f, 158, 4.2f, 13100, 0.46f, 6970, 2.2f, 0.49f, 10, 111, -0.48f, 0.67f, 0, 29, 0.18f },
+      { 2, 0.31f, 0.5f, 0.04f, 0.31f, 0, 0.11f } },
+    { { "Breaks / Stairwell", ClickType::beater, 1.6f, 48, -0.12f, 0.27f, 111, 2.9f, 6600, 0.34f, 3160, 4.9f, 0.18f, 29, 216, -0.2f, 1, 0.14f, 21, 0.24f },
+      { 8, 0.15f, 0.22f, 0.05f, 1, 265, 0.07f } },
+    { { "Breaks / Dust Jacket", ClickType::analog, 1.79f, 30, -0.11f, 0.36f, 136, 4.3f, 3780, 0.26f, 1940, 4.1f, 0.13f, 19, 154, -0.31f, 0.78f, 0.07f, 21, 0.03f },
+      { 5, 0.52f, 0.5f, 0.08f, 0.22f, 0, 0.15f } },
+    { { "Breaks / Splice Point", ClickType::noise, 3.2f, 16, 0.60f, 0.60f, 202, 6.8f, 15300, 0.59f, 8500, 1.7f, 0.58f, 9, 115, -0.46f, 0.66f, 0, 31, 0.16f },
+      { 6, 0.61f, 0.28f, 0.1f, 0.36f, 0, 0.14f } },
+    { { "Breaks / Double Back", ClickType::beater, 2.41f, 25, 0.32f, 0.53f, 153, 4.7f, 9400, 0.38f, 4100, 3.4f, 0.31f, 15, 142, -0.37f, 0.73f, 0.05f, 24, 0.09f },
+      { 1, 0.42f, 0.5f, 0.04f, 0.24f, 0, 0.08f } },
+    { { "Breaks / Concrete Toe", ClickType::analog, 2.63f, 34, 0.19f, 0.73f, 169, 7.6f, 7600, 0.43f, 3420, 4.0f, 0.43f, 22, 184, -0.24f, 0.72f, 0.13f, 23, 0.12f },
+      { 11, 0.73f, 0.59f, 0.14f, 0.18f, 0, 0.23f } },
+    { { "Electro / Chrome Cone", ClickType::tick, 3.12f, 26, 0.46f, 0.59f, 184, 5.8f, 14800, 0.52f, 7680, 1.9f, 0.50f, 13, 147, -0.32f, 0.70f, 0, 25, 0.19f },
+      { 2, 0.43f, 0.5f, 0.08f, 0.25f, 0, 0.12f } },
+    { { "Electro / Servo Motor", ClickType::analog, 2.61f, 34, 0.18f, 0.54f, 157, 4.9f, 10600, 0.38f, 4230, 3.8f, 0.30f, 20, 177, -0.25f, 0.87f, 0.12f, 22, 0.12f },
+      { 7, 0.38f, 0.35f, 0.12f, 0.58f, 0, 0.19f } },
+    { { "Electro / Bit Clock", ClickType::tick, 3.66f, 15, 0.65f, 0.54f, 201, 5.9f, 16200, 0.50f, 9140, 1.1f, 0.54f, 8, 103, -0.51f, 0.67f, 0, 32, 0.11f },
+      { 6, 0.54f, 0.88f, 0.1f, 0.34f, 0, 0.13f } },
+    { { "Electro / Ion Trail", ClickType::noise, 2.52f, 46, 0.02f, 0.39f, 131, 4.2f, 10300, 0.31f, 5620, 3.9f, 0.18f, 31, 225, -0.19f, 0.80f, 0.17f, 20, 0.21f },
+      { 3, 0.52f, 0.5f, 0.04f, 0.14f, 310, 0.07f } },
+    { { "Electro / Flat Cell", ClickType::analog, 1.71f, 28, 0.1f, 0.31f, 119, 3.3f, 5900, 0.22f, 2560, 3.1f, 0.13f, 15, 142, -0.32f, 0.81f, 0.07f, 22, 0.02f },
+      { 9, 0.48f, 0.6f, 0.03f, 0.21f, 0, 0.06f } },
+    { { "Electro / Diode Pair", ClickType::beater, 2.93f, 25, 0.39f, 0.68f, 188, 6.5f, 13400, 0.42f, 5340, 2.6f, 0.44f, 14, 134, -0.38f, 0.67f, 0, 27, 0.16f },
+      { 11, 0.81f, 0.64f, 0.14f, 0.26f, 0, 0.2f } },
+    { { "Electro / Wireframe", ClickType::tick, 2.92f, 31, 0.29f, 0.46f, 148, 4.2f, 12500, 0.41f, 6300, 2.3f, 0.35f, 18, 168, -0.29f, 0.77f, 0.08f, 23, 0.15f },
+      { 6, 0.52f, 0.65f, 0.07f, 0.25f, 0, 0.1f } },
+    { { "Electro / Static Charge", ClickType::noise, 3.58f, 20, 0.54f, 0.71f, 214, 7.2f, 15600, 0.56f, 8720, 2.8f, 0.57f, 11, 122, -0.43f, 0.65f, 0, 28, 0.24f },
+      { 7, 0.47f, 0.66f, 0.18f, 0.33f, 0, 0.21f } },
+    { { "Dub / Sound System", ClickType::analog, 1.47f, 43, -0.21f, 0.25f, 92, 4.2f, 3120, 0.17f, 1850, 4.9f, 0.04f, 34, 247, -0.16f, 0.91f, 0.23f, 20, 0 },
+      { 9, 0.25f, 0.21f, 0, 0.08f, 384, 0.06f } },
+    { { "Dub / Tape Spool", ClickType::beater, 1.84f, 36, -0.14f, 0.42f, 117, 4.6f, 4450, 0.29f, 2430, 4.8f, 0.15f, 23, 207, -0.22f, 0.79f, 0.11f, 20, 0.07f },
+      { 5, 0.58f, 0.5f, 0.08f, 0.16f, 289, 0.14f } },
+    { { "Dub / Spring Foot", ClickType::tick, 2.25f, 31, 0.16f, 0.36f, 146, 4, 7300, 0.34f, 4860, 2.7f, 0.25f, 19, 171, -0.27f, 0.78f, 0.06f, 23, 0.15f },
+      { 10, 0.45f, 0.76f, 0.04f, 0.21f, 0, 0.05f } },
+    { { "Dub / Dubplate", ClickType::analog, 1.65f, 34, -0.08f, 0.33f, 102, 4.9f, 3970, 0.24f, 2180, 4.1f, 0.12f, 26, 193, -0.25f, 0.85f, 0.18f, 20, 0.03f },
+      { 11, 0.29f, 0.41f, 0.06f, 0.16f, 278, 0.09f } },
+    { { "Dub / Night Ferry", ClickType::beater, 1.58f, 53, -0.19f, 0.22f, 99, 3.2f, 4300, 0.19f, 2360, 4.5f, 0.07f, 37, 268, -0.12f, 0.87f, 0.15f, 20, 0.09f },
+      { 4, 0.19f, 0.5f, 0, 0.1f, 356, 0 } },
+    { { "Dub / Cone Pressure", ClickType::analog, 1.91f, 38, 0.02f, 0.51f, 114, 5.3f, 5600, 0.25f, 2870, 4.2f, 0.17f, 27, 204, -0.2f, 0.82f, 0.10f, 21, 0.02f },
+      { 1, 0.37f, 0.5f, 0.07f, 0.18f, 242, 0.13f } },
+    { { "Dub / Half Time", ClickType::noise, 2.26f, 45, -0.07f, 0.43f, 129, 4.8f, 6750, 0.31f, 3840, 4.6f, 0.22f, 33, 236, -0.17f, 0.80f, 0.13f, 20, 0.16f },
+      { 6, 0.31f, 0.35f, 0.03f, 0.12f, 302, 0.07f } },
+    { { "Dub / Closed Port", ClickType::beater, 1.69f, 25, 0.19f, 0.29f, 124, 3.4f, 3650, 0.26f, 2110, 3.1f, 0.14f, 14, 132, -0.36f, 0.84f, 0, 23, 0 },
+      { 0, 0.5f, 0.5f, 0, 0.23f, 0, 0 } },
+    { { "Minimal / Pin Drop", ClickType::tick, 1.83f, 17, 0.47f, 0.22f, 147, 2.3f, 8800, 0.34f, 5360, 1.1f, 0.28f, 8, 99, -0.48f, 0.79f, 0, 28, 0 },
+      { 0, 0.5f, 0.5f, 0, 0.25f, 0, 0 } },
+    { { "Minimal / Cork Stop", ClickType::beater, 1.64f, 25, 0.04f, 0.27f, 138, 3.4f, 3500, 0.27f, 1970, 3.1f, 0.14f, 14, 126, -0.36f, 0.82f, 0.04f, 23, 0.02f },
+      { 4, 0.24f, 0.5f, 0, 0.26f, 0, 0 } },
+    { { "Minimal / Single Coil", ClickType::analog, 1.92f, 34, -0.04f, 0.35f, 116, 3.9f, 4900, 0.20f, 2430, 3.6f, 0.12f, 21, 167, -0.29f, 0.80f, 0.1f, 21, 0 },
+      { 9, 0.43f, 0.51f, 0.02f, 0.2f, 214, 0.05f } },
+    { { "Minimal / Trace Dust", ClickType::noise, 2.16f, 20, 0.40f, 0.31f, 165, 3.5f, 10100, 0.32f, 6800, 1.6f, 0.31f, 9, 110, -0.43f, 0.74f, 0, 28, 0.12f },
+      { 6, 0.33f, 0.13f, 0.03f, 0.33f, 0, 0.05f } },
+    { { "Minimal / Thumbprint", ClickType::analog, 1.42f, 29, -0.1f, 0.17f, 101, 2.7f, 3100, 0.15f, 1530, 3.9f, 0.02f, 23, 152, -0.32f, 0.86f, 0.1f, 20, 0 },
+      { 1, 0.21f, 0.5f, 0, 0.14f, 0, 0 } },
+    { { "Minimal / Grain Count", ClickType::tick, 2.39f, 16, 0.51f, 0.42f, 186, 4.2f, 11200, 0.38f, 6090, 1.3f, 0.4f, 8, 105, -0.5f, 0.71f, 0, 30, 0.06f },
+      { 2, 0.21f, 0.5f, 0.04f, 0.32f, 0, 0.06f } },
+    { { "Minimal / Quiet Machine", ClickType::beater, 1.49f, 39, -0.14f, 0.22f, 108, 2.4f, 5700, 0.23f, 2740, 3.3f, 0.12f, 18, 143, -0.31f, 1, 0.06f, 22, 0.04f },
+      { 8, 0.12f, 0.19f, 0, 1, 0, 0.03f } },
+    { { "Minimal / Dry Socket", ClickType::noise, 2.06f, 23, 0.29f, 0.46f, 159, 4.5f, 7150, 0.30f, 4240, 2.3f, 0.29f, 11, 122, -0.42f, 0.73f, 0, 26, 0.08f },
+      { 10, 0.31f, 0.33f, 0.06f, 0.36f, 0, 0.09f } },
+    { { "Hard Dance / Iron Sole", ClickType::beater, 3.09f, 32, 0.31f, 0.74f, 176, 7.4f, 12700, 0.47f, 5150, 3.2f, 0.48f, 20, 172, -0.25f, 0.71f, 0.07f, 24, 0.11f },
+      { 5, 0.76f, 0.5f, 0.18f, 0.23f, 0, 0.28f } },
+    { { "Hard Dance / Clipped Corner", ClickType::noise, 3.63f, 19, 0.58f, 0.79f, 218, 8.0f, 15900, 0.57f, 8190, 2.0f, 0.61f, 12, 132, -0.39f, 0.67f, 0, 29, 0.18f },
+      { 6, 0.74f, 0.86f, 0.23f, 0.30f, 0, 0.32f } },
+    { { "Hard Dance / Piston Head", ClickType::beater, 2.85f, 34, 0.23f, 0.71f, 167, 7.2f, 10400, 0.45f, 4340, 3.8f, 0.41f, 24, 185, -0.21f, 0.74f, 0.10f, 23, 0.09f },
+      { 11, 0.88f, 0.71f, 0.17f, 0.21f, 0, 0.26f } },
+    { { "Hard Dance / Steel Cable", ClickType::tick, 3.79f, 24, 0.52f, 0.66f, 191, 6.7f, 15100, 0.52f, 7420, 1.8f, 0.55f, 14, 145, -0.35f, 0.68f, 0, 26, 0.15f },
+      { 7, 0.54f, 0.53f, 0.18f, 0.25f, 0, 0.25f } },
+    { { "Hard Dance / Boot Print", ClickType::analog, 2.36f, 39, 0.11f, 0.63f, 144, 6.4f, 7200, 0.33f, 3180, 4.1f, 0.31f, 28, 201, -0.20f, 0.77f, 0.12f, 22, 0.05f },
+      { 3, 0.65f, 0.5f, 0.17f, 0.17f, 236, 0.22f } },
+    { { "Hard Dance / Hammer Mill", ClickType::noise, 3.27f, 27, 0.4f, 0.78f, 205, 8.3f, 13800, 0.51f, 6720, 3.1f, 0.55f, 17, 157, -0.31f, 0.68f, 0, 26, 0.19f },
+      { 10, 0.59f, 0.68f, 0.20f, 0.30f, 0, 0.27f } },
+    { { "Hard Dance / Rebar", ClickType::beater, 3.46f, 22, 0.49f, 0.73f, 193, 7.1f, 14600, 0.49f, 5900, 2.4f, 0.51f, 13, 134, -0.38f, 0.70f, 0, 27, 0.12f },
+      { 2, 0.48f, 0.5f, 0.14f, 0.27f, 0, 0.23f } },
+    { { "Hard Dance / Last Drop", ClickType::analog, 2.74f, 46, 0.04f, 0.67f, 139, 6.6f, 8800, 0.38f, 3640, 4.4f, 0.33f, 33, 228, -0.17f, 0.79f, 0.14f, 21, 0.14f },
+      { 11, 0.55f, 0.46f, 0.16f, 0.17f, 300, 0.24f } },
+};
+
+static_assert(kProfiles.size() + std::size(kExpansion) == kFactoryProgramCount);
+
 [[nodiscard]] float outputTrimDb(const char* name) {
     // These hits were reaching the limiter. The trim keeps that ceiling out of the sound.
     if (std::string_view(name) == "Uplifting / Skyward") return -2.4f;
@@ -179,9 +301,11 @@ constexpr std::array<KickProfile, 56> kProfiles{{
 const std::vector<FactoryPreset>& factoryPresets() {
     static const std::vector<FactoryPreset> presets = [] {
         std::vector<FactoryPreset> result;
-        result.reserve(kProfiles.size());
+        result.reserve(kFactoryProgramCount);
         for (size_t index = 0; index < kProfiles.size(); ++index)
             result.push_back(makeFactoryPreset(kProfiles[index], kSoundDesigns[index]));
+        for (const auto& patch : kExpansion)
+            result.push_back(makeFactoryPreset(patch.profile, patch.design));
         return result;
     }();
     return presets;

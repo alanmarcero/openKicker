@@ -242,12 +242,12 @@ TEST_CASE("Editor exposes undo, compare, drag, and preset search", "[suite][ui]"
     auto* browser = dynamic_cast<suite::PresetBrowser*>(findId(*editor, "presetBrowser"));
     REQUIRE(browser != nullptr);
     const int all = browser->rowCount();
-    REQUIRE(all >= 56);
-    search->setText("pocket");
+    REQUIRE(all >= processor.getNumPrograms());
+    search->setText("felt hammer");
     search->onTextChange();
     REQUIRE(browser->rowCount() >= 1);
     REQUIRE(browser->rowCount() < all);
-    REQUIRE(browser->rowName(0).containsIgnoreCase("pocket"));
+    REQUIRE(browser->rowName(0).containsIgnoreCase("felt hammer"));
 
     auto* decay = processor.parameters.getParameter("decay_ms");
     const float original = decay->getValue();
@@ -284,7 +284,7 @@ TEST_CASE("Editor exposes undo, compare, drag, and preset search", "[suite][ui]"
     save->onClick();
     CHECK(save->getButtonText() == "Save");
     CHECK_THAT(savedDecay(), WithinAbs(900.0f, 0.1f));
-    search->setText("night");
+    search->setText("night kick");
     search->onTextChange();
     REQUIRE(browser->rowName(0) == "Night Kick");
     auto* list = dynamic_cast<juce::ListBox*>(findId(*browser, "presetList"));

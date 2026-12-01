@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add 56 factory kicks in seven new styles, bringing the bank to 112.
+
 - Add project-saved MIDI CC assignments for action buttons and locks, and prevent clipped control labels and model names at smaller window sizes.
 
 - Redesign all 56 factory kicks around the expanded body engines, with tuned low ends, longer sub tails, and per-sound drive.

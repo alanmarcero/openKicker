@@ -277,9 +277,9 @@ TEST_CASE("Editor shows the new sound pages and current MIDI note", "[plugin][ui
     REQUIRE(presets != nullptr);
     dynamic_cast<suite::PresetBrowser*>(editor->findChildWithID("presetBrowser"))
         ->setDirectory(juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("openkicker-no-presets"));
-    CHECK(presets->getRootMenu()->getNumItems() == 6);
-    presets->setSelectedId(56, juce::sendNotificationSync);
-    REQUIRE(processor.getCurrentProgram() == 55);
+    CHECK(presets->getRootMenu()->getNumItems() == 13);
+    presets->setSelectedId(112, juce::sendNotificationSync);
+    REQUIRE(processor.getCurrentProgram() == 111);
     auto* next = dynamic_cast<juce::TextButton*>(editor->findChildWithID("nextPreset"));
     REQUIRE(next != nullptr);
     next->onClick();
@@ -533,13 +533,15 @@ TEST_CASE("MIDI CC21 activates the host-synced high-pass in the plug-in", "[plug
     REQUIRE(difference > 10.0);
 }
 
-TEST_CASE("V3 factory bank contains the new kick and fill catalogs", "[plugin][presets]") {
+TEST_CASE("Expanded factory bank preserves original program slots", "[plugin][presets]") {
     const auto& programs = openedmkick::presets::factoryPresets();
     const auto& fills = openedmkick::presets::fillBuildPresets();
-    REQUIRE(programs.size() == 56u);
+    REQUIRE(programs.size() == 112u);
     REQUIRE(fills.empty());
     REQUIRE(std::string(programs.front().name) == "Uplifting / First Light");
-    REQUIRE(std::string(programs.back().name) == "Classic / Final Press");
+    REQUIRE(std::string(programs[55].name) == "Classic / Final Press");
+    REQUIRE(std::string(programs[56].name) == "House / Felt Hammer");
+    REQUIRE(std::string(programs.back().name) == "Hard Dance / Last Drop");
 
     OpenEdmKickProcessor processor;
     REQUIRE(processor.getNumPrograms() == static_cast<int>(programs.size()));
@@ -553,11 +555,14 @@ TEST_CASE("V3 factory bank contains the new kick and fill catalogs", "[plugin][p
     REQUIRE_THAT(first.bodyTone, WithinAbs(0.49f, 0.01f));
     REQUIRE(first.clickLevel <= 0.55f);
 
+    const int last = processor.getNumPrograms() - 1;
+    processor.setCurrentProgram(last);
     juce::MemoryBlock saved;
     processor.getStateInformation(saved);
     OpenEdmKickProcessor restored;
     restored.setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
-    REQUIRE(restored.getCurrentProgram() == 0);
+    REQUIRE(restored.getCurrentProgram() == last);
+    REQUIRE(restored.presetName() == "Hard Dance / Last Drop");
     REQUIRE_FALSE(restored.hasRestoredCustomState());
 }
 
@@ -705,9 +710,8 @@ TEST_CASE("Previous and Next step the browser list and the header marks edits", 
     directory.deleteRecursively();
 }
 
-TEST_CASE("All 56 trance kick presets load and report valid program names", "[plugin][presets]") {
+TEST_CASE("All factory kicks load under unique program names", "[plugin][presets]") {
     OpenEdmKickProcessor processor;
-    const auto& presets = openedmkick::presets::factoryPresets();
     REQUIRE(processor.getNumPrograms() == openedmkick::presets::kFactoryProgramCount);
 
     std::vector<std::string> names;
@@ -720,7 +724,6 @@ TEST_CASE("All 56 trance kick presets load and report valid program names", "[pl
     }
     std::ranges::sort(names);
     REQUIRE(std::ranges::adjacent_find(names) == names.end());
-    REQUIRE(presets.size() == 56u);
 }
 
 TEST_CASE("Factory kicks cover the expanded engines and recall their effects", "[plugin][presets]") {
