@@ -165,6 +165,7 @@ void KickEngine::triggerNote(
         voiceSettings.holdMs = std::min(std::clamp(voiceSettings.holdMs, 0.0f, 400.0f),
                                         std::max(0.0f, target - attack - 1.0f));
         voiceSettings.decayMs = std::clamp(target - attack - voiceSettings.holdMs, 1.0f, 1500.0f);
+        if (voiceSettings.subTailMs > 0.0f) voiceSettings.subTailMs = std::min(voiceSettings.subTailMs, voiceSettings.decayMs);
     }
     ReverseSyncMode reverseMode = settings.effects.reverseMode;
     if ((reverseCcEnabled_ && !settings.assignedControllers[20]) || settings.effects.reverseEnabled)

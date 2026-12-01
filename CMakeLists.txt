@@ -17,6 +17,7 @@ include(FetchContent)
 
 add_library(openedmkick_core STATIC
     Source/Core/KickDsp.cpp
+    Source/Core/KickWavetable.cpp
     Source/Core/KickSynth.cpp
     Source/Core/AutoSequencer.cpp
     Source/Core/Effects.cpp

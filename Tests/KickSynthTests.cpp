@@ -1,5 +1,6 @@
 #include "KickEngine.h"
 #include "KickSynth.h"
+#include "KickWavetable.h"
 
 #include <array>
 #include <catch2/catch_test_macros.hpp>
@@ -68,6 +69,101 @@ TEST_CASE("Analog blend crossfades between two different kick bodies", "[synth][
     REQUIRE(difference > 10.0);
 }
 
+TEST_CASE("Expanded body models and their detail controls change the sound", "[synth][new-body]") {
+    core::KickSettings settings{};
+    settings.clickLevel = 0.0f;
+    settings.bodyColor = 0.8f;
+    for (auto model : {core::KickBodyModel::wavetable, core::KickBodyModel::crossFm,
+                       core::KickBodyModel::coupledMembrane, core::KickBodyModel::twinT, core::KickBodyModel::modal,
+                       core::KickBodyModel::analogCircuit}) {
+        settings.bodyModel = model;
+        settings.bodyDetail = 0.0f;
+        const auto low = core::renderKick(settings, 48000.0, 36);
+        settings.bodyDetail = 1.0f;
+        const auto high = core::renderKick(settings, 48000.0, 36);
+        REQUIRE(low.size() == high.size());
+        double difference = 0.0;
+        std::ranges::for_each(std::views::iota(size_t{0}, low.size()), [&](size_t i) {
+            REQUIRE(std::isfinite(high[i]));
+            difference += std::abs(low[i] - high[i]);
+        });
+        REQUIRE(difference > 1.0);
+    }
+}
+
+TEST_CASE("An independent sub tail continues after the kick body", "[synth][sub-tail]") {
+    core::KickSettings settings{};
+    settings.decayMs = 80.0f;
+    settings.holdMs = 0.0f;
+    settings.subLevel = 1.0f;
+    const auto original = core::renderKick(settings, 48000.0, 36);
+    settings.subTailMs = 600.0f;
+    const auto extended = core::renderKick(settings, 48000.0, 36);
+    REQUIRE(extended.size() > original.size() * 3);
+    const auto begin = extended.begin() + static_cast<std::ptrdiff_t>(original.size() + 100);
+    REQUIRE(std::any_of(begin, extended.end(), [](float sample) { return std::abs(sample) > 0.001f; }));
+}
+
+TEST_CASE("Modal drum and twin-T render different resonances", "[synth][new-body]") {
+    core::KickSettings settings{};
+    settings.clickLevel = 0.0f;
+    settings.bodyModel = core::KickBodyModel::twinT;
+    const auto twin = core::renderKick(settings, 48000.0, 36);
+    settings.bodyModel = core::KickBodyModel::modal;
+    const auto modal = core::renderKick(settings, 48000.0, 36);
+    double difference = 0.0;
+    std::ranges::for_each(std::views::iota(size_t{0}, twin.size()), [&](size_t i) {
+        difference += std::abs(twin[i] - modal[i]);
+    });
+    REQUIRE(difference > 1.0);
+}
+
+TEST_CASE("Analog circuit mix produces two distinct layered kick voices", "[synth][new-body]") {
+    core::KickSettings settings{};
+    settings.clickLevel = 0.0f;
+    settings.bodyModel = core::KickBodyModel::analogCircuit;
+    settings.bodyColor = 0.0f;
+    const auto low = core::renderKick(settings, 48000.0, 36);
+    settings.bodyColor = 1.0f;
+    const auto high = core::renderKick(settings, 48000.0, 36);
+    settings.bodyModel = core::KickBodyModel::modal;
+    const auto modal = core::renderKick(settings, 48000.0, 36);
+    double betweenLayers = 0.0, betweenModels = 0.0;
+    std::ranges::for_each(std::views::iota(size_t{0}, low.size()), [&](size_t i) {
+        betweenLayers += std::abs(low[i] - high[i]);
+        betweenModels += std::abs(high[i] - modal[i]);
+    });
+    REQUIRE(betweenLayers > 1.0);
+    REQUIRE(betweenModels > 1.0);
+}
+
+TEST_CASE("Wavetable banks and mip changes interpolate continuously", "[synth][wavetable]") {
+    const auto& table = core::KickWavetable::instance();
+    const auto at = [&](double phase, float frequency, float frame, float bank) {
+        return table.sample(phase, frequency, 48000.0f, frame, bank);
+    };
+    REQUIRE_THAT(at(0.999999, 200.0f, 0.4f, 0.8f), WithinAbs(at(0.0, 200.0f, 0.4f, 0.8f), 0.001f));
+    REQUIRE_THAT(at(0.321, 675.0f, 0.5f, 0.5f), WithinAbs(at(0.321, 675.01f, 0.5f, 0.5f), 0.001f));
+    REQUIRE(std::abs(at(0.321, 90.0f, 0.8f, 0.0f) - at(0.321, 90.0f, 0.8f, 1.0f)) > 0.05f);
+}
+
+TEST_CASE("Coupled membrane keeps ringing at high settings", "[synth][body]") {
+    core::KickSettings settings{};
+    settings.bodyModel = core::KickBodyModel::coupledMembrane;
+    settings.bodyColor = settings.bodyDetail = 1.0f;
+    settings.clickLevel = settings.subLevel = 0.0f;
+    settings.decayMs = 500.0f;
+    for (double rate : {8000.0, 48000.0, 192000.0}) {
+        const auto samples = core::renderKick(settings, rate, 72);
+        const auto start = static_cast<size_t>(rate * 0.05);
+        const auto end = static_cast<size_t>(rate * 0.15);
+        double energy = 0.0;
+        std::ranges::for_each(std::views::iota(start, end), [&](size_t i) { energy += std::abs(samples[i]); });
+        CAPTURE(rate);
+        REQUIRE(energy / static_cast<double>(end - start) > 0.001);
+    }
+}
+
 TEST_CASE("Body models remain finite at extreme rates and pitches", "[synth][body]") {
     core::KickSettings settings{};
     settings.bodyColor = 1.0f;
@@ -75,7 +171,10 @@ TEST_CASE("Body models remain finite at extreme rates and pitches", "[synth][bod
     settings.sweepOctaves = 6.0f;
     settings.snapOctaves = 5.0f;
     for (const auto model : {core::KickBodyModel::resonant, core::KickBodyModel::fm,
-                             core::KickBodyModel::waveMorph, core::KickBodyModel::membrane, core::KickBodyModel::analogBlend}) {
+                             core::KickBodyModel::waveMorph, core::KickBodyModel::membrane, core::KickBodyModel::analogBlend,
+                             core::KickBodyModel::wavetable, core::KickBodyModel::crossFm,
+                             core::KickBodyModel::coupledMembrane, core::KickBodyModel::twinT, core::KickBodyModel::modal,
+                             core::KickBodyModel::analogCircuit}) {
         settings.bodyModel = model;
         for (double rate : {8000.0, 44100.0, 192000.0}) {
             const auto samples = core::renderKick(settings, rate, 127);

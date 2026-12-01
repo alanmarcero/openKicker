@@ -263,7 +263,7 @@ void OpenEdmKickEditor::resized() {
     auto* panel = workspace_.getViewedComponent();
     if (panel == nullptr) return;
     int contentHeight = 528;
-    if (page_ == Page::kick && isAdvancedView()) contentHeight = 1040;
+    if (page_ == Page::kick && isAdvancedView()) contentHeight = 1260;
     if (page_ == Page::effects) contentHeight = isAdvancedView() ? 920 : 560;
     const bool scroll = bounds.getHeight() < contentHeight;
     panel->setSize(bounds.getWidth() - (scroll ? workspace_.getScrollBarThickness() : 0),

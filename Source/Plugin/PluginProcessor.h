@@ -210,6 +210,9 @@ private:
         std::atomic<float>* bodyColor;
         std::atomic<float>* bodyFold;
         std::atomic<float>* bodyDamping;
+        std::atomic<float>* bodyModelExtra;
+        std::atomic<float>* bodyDetail;
+        std::atomic<float>* subTailMs;
     };
 
     static constexpr size_t kMaxMidiEvents = 65536;

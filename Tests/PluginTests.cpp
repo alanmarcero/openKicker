@@ -108,7 +108,7 @@ TEST_CASE("Body model controls survive a session and factory presets reset them"
 TEST_CASE("Older sessions default to the original body sound", "[plugin][synth]") {
     OpenEdmKickProcessor processor;
     auto legacy = processor.parameters.copyState();
-    for (const auto* id : {"body_model", "body_color", "body_fold", "body_damping"})
+    for (const auto* id : {"body_model", "body_color", "body_fold", "body_damping", "body_model_extra", "body_detail", "sub_tail_ms"})
         legacy.removeChild(legacy.getChildWithProperty("id", id), nullptr);
     setParam(processor, "body_model", 5.0f);
     setParam(processor, "body_fold", 1.0f);
@@ -140,6 +140,45 @@ TEST_CASE("The selected body model changes the MIDI-triggered plugin output", "[
         difference += std::abs(classic[i] - fm[i]);
     });
     REQUIRE(difference > 1.0);
+}
+
+TEST_CASE("Additional kick models and sub tail restore without changing the original model automation", "[plugin][synth]") {
+    OpenEdmKickProcessor source;
+    REQUIRE(source.parameters.getParameter("body_model")->getNumSteps() == 6);
+    setParam(source, "body_model_extra", 2.0f);
+    setParam(source, "body_detail", 0.8f);
+    setParam(source, "sub_tail_ms", 700.0f);
+    auto settings = source.currentSynthSettings();
+    REQUIRE(settings.bodyModel == openedmkick::core::KickBodyModel::crossFm);
+    REQUIRE_THAT(settings.bodyDetail, WithinAbs(0.8f, 0.001f));
+    REQUIRE_THAT(settings.subTailMs, WithinAbs(700.0f, 0.1f));
+    juce::MemoryBlock saved;
+    source.getStateInformation(saved);
+    OpenEdmKickProcessor restored;
+    restored.setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
+    REQUIRE(restored.currentSynthSettings().bodyModel == openedmkick::core::KickBodyModel::crossFm);
+    REQUIRE_THAT(restored.currentSynthSettings().subTailMs, WithinAbs(700.0f, 0.1f));
+    restored.setCurrentProgram(1);
+    REQUIRE(restored.currentSynthSettings().bodyModel == openedmkick::core::KickBodyModel::classic);
+    REQUIRE_THAT(restored.currentSynthSettings().subTailMs, WithinAbs(0.0f, 0.1f));
+}
+
+TEST_CASE("New kick models do not allocate while processing MIDI audio", "[plugin][synth][realtime]") {
+    for (int model = 1; model <= 6; ++model) {
+        OpenEdmKickProcessor processor;
+        processor.prepareToPlay(48000.0, 512);
+        setParam(processor, "body_model_extra", static_cast<float>(model));
+        juce::AudioBuffer<float> audio(2, 512);
+        juce::MidiBuffer midi;
+        midi.addEvent(juce::MidiMessage::noteOn(1, 36, 1.0f), 0);
+        size_t allocations = 0;
+        callbackAllocations = &allocations;
+        processor.processBlock(audio, midi);
+        callbackAllocations = nullptr;
+        CAPTURE(model);
+        REQUIRE(allocations == 0);
+        REQUIRE(audio.getMagnitude(0, 512) > 0.001f);
+    }
 }
 
 

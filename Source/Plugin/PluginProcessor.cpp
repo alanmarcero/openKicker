@@ -45,7 +45,7 @@ OpenEdmKickProcessor::OpenEdmKickProcessor()
               raw(params::kEqLowFreq), raw(params::kEqLowDb), raw(params::kEqMidFreq),
               raw(params::kEqMidDb), raw(params::kEqHighFreq), raw(params::kEqHighDb),
               raw(params::kKeyTracking), raw(params::kBodyModel), raw(params::kBodyColor), raw(params::kBodyFold),
-              raw(params::kBodyDamping)
+              raw(params::kBodyDamping), raw(params::kBodyModelExtra), raw(params::kBodyDetail), raw(params::kSubTailMs)
           };
       }()) {
     setLatencySamples(core::KickEngine::kLatencySamples);
@@ -84,6 +84,8 @@ bool OpenEdmKickProcessor::isBusesLayoutSupported(const BusesLayout& layouts) co
 
 openedmkick::core::KickSettings OpenEdmKickProcessor::currentSynthSettings() const noexcept {
     const auto choice = [](const std::atomic<float>* value) { return static_cast<int>(value->load()); };
+    const int additionalModel = std::clamp(choice(values_.bodyModelExtra), 0, 6);
+    const int bodyModel = additionalModel > 0 ? 5 + additionalModel : std::clamp(choice(values_.bodyModel), 0, 5);
     return openedmkick::core::KickSettings{
         values_.sweepOctaves->load(), values_.sweepMs->load(), values_.sweepShape->load(),
         values_.snapOctaves->load(), values_.snapMs->load(), values_.bodyTone->load(),
@@ -96,8 +98,9 @@ openedmkick::core::KickSettings OpenEdmKickProcessor::currentSynthSettings() con
         values_.ampEnabled->load() > 0.5f, values_.ampAttackMs->load(), values_.ampDecayMs->load(),
         values_.ampSustain->load(), values_.ampReleaseMs->load(),
         values_.subOctave->load(), values_.clickPunch->load(), values_.keyTracking->load(),
-        static_cast<core::KickBodyModel>(std::clamp(choice(values_.bodyModel), 0, 5)),
-        values_.bodyColor->load(), values_.bodyFold->load(), values_.bodyDamping->load()
+        static_cast<core::KickBodyModel>(bodyModel),
+        values_.bodyColor->load(), values_.bodyFold->load(), values_.bodyDamping->load(),
+        values_.bodyDetail->load(), values_.subTailMs->load()
     };
 }
 

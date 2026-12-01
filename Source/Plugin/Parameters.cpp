@@ -264,6 +264,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout() {
     addFloat(layout, kBodyColor, "Body Color", { 0.0f, 1.0f }, 0.5f, kFormatPercent, 7);
     addFloat(layout, kBodyFold, "Body Fold", { 0.0f, 1.0f }, 0.0f, kFormatPercent, 7);
     addFloat(layout, kBodyDamping, "Body Damping", { 0.0f, 1.0f }, 0.0f, kFormatPercent, 7);
+    addChoice(layout, kBodyModelExtra, "More Body Models", { "Off", "Wavetable", "Cross FM", "Coupled head", "Twin-T", "Modal drum", "808/909 mix" }, 0, 8);
+    addFloat(layout, kBodyDetail, "Body Detail", { 0.0f, 1.0f }, 0.5f, kFormatPercent, 8);
+    addFloat(layout, kSubTailMs, "Sub Tail", { 0.0f, 1500.0f }, 0.0f, kFormatMs, 8);
     return layout;
 }
 

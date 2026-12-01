@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add wavetable, cross-FM, coupled head, twin-T, modal drum, and dual 808/909-style kick models, plus an independent sub tail.
+
 - Add resonant, FM, wave-morph, membrane, and analog-blend kick bodies, with body color, folding, and damping controls.
 
 ## v3.10.5

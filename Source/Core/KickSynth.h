@@ -10,8 +10,10 @@
 
 namespace openedmkick::core {
 
+class KickWavetable;
+
 enum class ClickType : int { beater = 0, noise, tick, analog };
-enum class KickBodyModel : int { classic = 0, resonant, fm, waveMorph, membrane, analogBlend };
+enum class KickBodyModel : int { classic = 0, resonant, fm, waveMorph, membrane, analogBlend, wavetable, crossFm, coupledMembrane, twinT, modal, analogCircuit };
 enum class DrumSoundType : int { kick = 0 };
 
 inline constexpr std::array<std::string_view, 4> kClickTypeNames{ "Beater", "Noise", "Tick", "Analog" };
@@ -82,6 +84,8 @@ struct KickSettings {
     float bodyColor = 0.5f;
     float bodyFold = 0.0f;
     float bodyDamping = 0.0f;
+    float bodyDetail = 0.5f;
+    float subTailMs = 0.0f;
 
 };
 
@@ -152,9 +156,17 @@ private:
     double phase_ = 0.0;
     double modPhase_ = 0.0;
     double analogPhase_ = 0.0;
+    double crossCarrierPhase_ = 0.0;
+    double crossModPhase_ = 0.0;
+    double analog808Phase_ = 0.0;
+    double analog909Phase_ = 0.0;
+    float crossPrevious_ = 0.0f;
     float membranePosition_ = 0.0f;
     float membraneVelocity_ = 0.0f;
     float membraneDamping_ = 1.0f;
+    std::array<float, 4> ringPosition_{};
+    std::array<float, 4> ringVelocity_{};
+    const KickWavetable* wavetable_ = nullptr;
     double subPhase_ = 0.0;
     double subOctavePhase_ = 0.0;
     std::array<double, 4> clickModalPhases_{};
@@ -184,12 +196,14 @@ private:
 
     dsp::Svf knock_;
     dsp::Svf bodyResonator_;
+    dsp::Svf analogAttack_;
     dsp::Svf tone_;
     dsp::Svf lowCut_;
     dsp::Svf clickFilter_;
     dsp::AdaaSaturator saturator_;
     ToneFilter layerFilter_;
     dsp::Noise noise_;
+    dsp::Noise analogNoise_;
 };
 
 // Offline render of one hit, sample-identical to live playback of the same note.

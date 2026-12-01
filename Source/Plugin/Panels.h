@@ -60,7 +60,9 @@ private:
     Knob snapMs_;
     Knob bodyTone_;
     Choice bodyModel_;
+    Choice bodyModelExtra_;
     Knob bodyColor_;
+    Knob bodyDetail_;
     Knob bodyFold_;
     Knob bodyDamping_;
     Knob knockHz_;
@@ -78,6 +80,7 @@ private:
     Knob hold_;
     Knob decay_;
     Knob decayShape_;
+    Knob subTail_;
     Knob lowCut_;
     Toggle ampEnabled_;
     Knob ampAttack_, ampDecay_, ampSustain_, ampRelease_;
