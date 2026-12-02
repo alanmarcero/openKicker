@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v3.11.0
 
 - Retune 32 factory kicks for their named attacks, tails, room reflections, and drive character.
 
