@@ -1,6 +1,6 @@
 # openEDMKick v3.9.0
 
-[Install with OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager/releases/latest)
+[Install with OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager-releases/releases/latest)
 
 ## Beta
 
@@ -26,7 +26,7 @@ On the **Kick** page, **Pitch dive** sets how quickly the pitch drops to the pla
 
 Switch on **Hold MIDI notes** beside the waveform to play openEDMKick as a pitched synthesizer. The Kick page shows attack, decay, sustain, and release. Hold a chord on your keyboard and release each note independently. **Audition C2** and the sequencer play one-shots. **Advanced controls** exposes both envelopes, filters, and snap.
 
-![Held-note mode with the attack, decay, sustain and release controls](assets/openEDMKick-held.png)
+![Held-note mode with the attack, decay, sustain and release controls](assets/openKicker-held.png)
 
 The clean sub starts at the played pitch and blends into the body's phase as the dive settles. This keeps the low end consistent as you change notes. **Knock** now boosts its selected frequency band cleanly without adding distortion.
 
@@ -52,11 +52,11 @@ Use the Effects page for reverse, high-pass and low-pass sweeps, bitcrushing, st
 
 ## More screenshots
 
-![Layer response, zones, and routing controls](assets/openEDMKick-layers.png)
+![Layer response, zones, and routing controls](assets/openKicker-layers.png)
 
-![Shared and per-layer pattern lanes](assets/openEDMKick-pattern.png)
+![Shared and per-layer pattern lanes](assets/openKicker-pattern.png)
 
-![Glitch MIDI controls and CC bindings](assets/openEDMKick-fx.png)
+![Glitch MIDI controls and CC bindings](assets/openKicker-fx.png)
 
 ## Formats and license
 
