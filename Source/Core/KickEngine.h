@@ -82,6 +82,7 @@ struct EngineSettings {
     EffectSettings effects{};
     double manualBpm = 0;
     double manualBeatsPerBar = 0;
+    bool monoMode = false;
     std::bitset<128> assignedControllers;
 };
 
@@ -124,7 +125,8 @@ public:
     [[nodiscard]] uint32_t triggerSerial() const noexcept { return triggerSerial_; }
 
 private:
-    void synchronizeAmpMode(bool) noexcept;
+    void synchronizePlaybackMode(bool ampEnabled, bool monoMode) noexcept;
+    void resetSlot(size_t slot) noexcept;
     void triggerNote(
         const EngineSettings& settings,
         double samplePpq,
@@ -150,6 +152,7 @@ private:
     std::array<uint64_t, kPolyphony> voiceAges_{};
     uint64_t voiceCounter_ = 0;
     bool ampWasEnabled_ = false;
+    bool monoWasEnabled_ = false;
     std::vector<KickVoice> forwardVoices_{ static_cast<size_t>(kNumSoundLayers * kPolyphony) };
     std::vector<KickVoice> reverseVoices_{ static_cast<size_t>(kNumSoundLayers * kPolyphony) };
     AutoSequencer sequencer_;

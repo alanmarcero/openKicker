@@ -45,7 +45,8 @@ OpenEdmKickProcessor::OpenEdmKickProcessor()
               raw(params::kEqLowFreq), raw(params::kEqLowDb), raw(params::kEqMidFreq),
               raw(params::kEqMidDb), raw(params::kEqHighFreq), raw(params::kEqHighDb),
               raw(params::kKeyTracking), raw(params::kBodyModel), raw(params::kBodyColor), raw(params::kBodyFold),
-              raw(params::kBodyDamping), raw(params::kBodyModelExtra), raw(params::kBodyDetail), raw(params::kSubTailMs)
+              raw(params::kBodyDamping), raw(params::kBodyModelExtra), raw(params::kBodyDetail), raw(params::kSubTailMs),
+              raw(params::kMonoMode)
           };
       }()) {
     setLatencySamples(core::KickEngine::kLatencySamples);
@@ -177,6 +178,7 @@ core::EngineSettings OpenEdmKickProcessor::currentEngineSettings() const noexcep
     const int signature = choice(values_.timeSignature);
     settings.manualBpm = isOn(values_.clockSync) ? 0 : static_cast<double>(values_.tempoBpm->load());
     settings.manualBeatsPerBar = (!isOn(values_.clockSync) || signature != 0) ? params::beatsPerBarForSignature(signature) : 0;
+    settings.monoMode = isOn(values_.monoMode);
     settings.assignedControllers = routing_.assignedControllers();
 
     return settings;

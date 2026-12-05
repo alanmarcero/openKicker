@@ -83,6 +83,7 @@ private:
     Knob subTail_;
     Knob lowCut_;
     Toggle ampEnabled_;
+    Toggle monoMode_;
     Knob ampAttack_, ampDecay_, ampSustain_, ampRelease_;
     DualEqKnob eqLow_;
     DualEqKnob eqMid_;
