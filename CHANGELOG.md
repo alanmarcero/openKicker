@@ -1,5 +1,9 @@
 # Changelog
 
+## v3.12.0
+
+- Add Mono mode in the MIDI playback panel so kick voices never stack across consecutive or overlapping notes.
+
 ## v3.11.0
 
 - Retune 32 factory kicks for their named attacks, tails, room reflections, and drive character.

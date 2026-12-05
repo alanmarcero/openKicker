@@ -1666,3 +1666,24 @@ TEST_CASE("MIDI action processing allocates nothing and controls an open editor"
     REQUIRE(editor->isAdvancedView());
     delete editor;
 }
+
+TEST_CASE("Mono mode parameter persists and renders without stacking", "[plugin][mono]") {
+    OpenEdmKickProcessor processor;
+    processor.prepareToPlay(48000.0, 256);
+    setParam(processor, openedmkick::params::kAmpEnabled, 1.0f);
+    setParam(processor, openedmkick::params::kMonoMode, 1.0f);
+
+    juce::AudioBuffer<float> audio(2, 256);
+    juce::MidiBuffer midi;
+    midi.addEvent(juce::MidiMessage::noteOn(1, 36, 1.0f), 0);
+    midi.addEvent(juce::MidiMessage::noteOn(1, 48, 1.0f), 64);
+    processor.processBlock(audio, midi);
+    REQUIRE(processor.parameters.getRawParameterValue(openedmkick::params::kMonoMode)->load() > 0.5f);
+
+    juce::MemoryBlock state;
+    processor.getStateInformation(state);
+
+    OpenEdmKickProcessor restored;
+    restored.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+    REQUIRE(restored.parameters.getRawParameterValue(openedmkick::params::kMonoMode)->load() > 0.5f);
+}

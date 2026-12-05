@@ -84,6 +84,12 @@ void KickEngine::reset() noexcept {
     reverseArmed_ = false;
     lastPpqStep_ = 0.0;
     hasLastPpq_ = false;
+    ampWasEnabled_ = false;
+    monoWasEnabled_ = false;
+    voiceNotes_.fill(0);
+    voiceChannels_.fill(0);
+    voiceAges_.fill(0);
+    voiceCounter_ = 0;
 }
 
 int KickEngine::activeNoteCount() const noexcept {
@@ -110,15 +116,50 @@ bool KickEngine::isVoiceReversing() const noexcept {
     return std::ranges::any_of(reverseVoices_, [](const KickVoice& voice) { return voice.isActive(); });
 }
 
-void KickEngine::synchronizeAmpMode(bool enabled) noexcept {
-    if (enabled == ampWasEnabled_) return;
-    if (!enabled) {
-        for (size_t index = kNumSoundLayers; index < forwardVoices_.size(); ++index) {
-            forwardVoices_[index].release();
-            reverseVoices_[index].release();
-        }
+void KickEngine::resetSlot(size_t slot) noexcept {
+    for (size_t layer = 0; layer < kNumSoundLayers; ++layer) {
+        forwardVoices_[slot * kNumSoundLayers + layer].reset();
+        reverseVoices_[slot * kNumSoundLayers + layer].reset();
     }
-    ampWasEnabled_ = enabled;
+    voiceNotes_[slot] = 0;
+    voiceChannels_[slot] = 0;
+    voiceAges_[slot] = 0;
+}
+
+void KickEngine::synchronizePlaybackMode(bool ampEnabled, bool monoMode) noexcept {
+    if (ampEnabled != ampWasEnabled_) {
+        if (!ampEnabled) {
+            for (size_t index = kNumSoundLayers; index < forwardVoices_.size(); ++index) {
+                forwardVoices_[index].release();
+                reverseVoices_[index].release();
+            }
+        }
+        ampWasEnabled_ = ampEnabled;
+    }
+    if (monoMode != monoWasEnabled_) {
+        if (monoMode) {
+            size_t keepSlot = 0;
+            uint64_t newestAge = 0;
+            for (size_t slot = 0; slot < kPolyphony; ++slot) {
+                bool active = false;
+                for (size_t layer = 0; layer < kNumSoundLayers; ++layer) {
+                    if (forwardVoices_[slot * kNumSoundLayers + layer].isActive()
+                        || reverseVoices_[slot * kNumSoundLayers + layer].isActive()) {
+                        active = true;
+                        break;
+                    }
+                }
+                if (active && voiceAges_[slot] >= newestAge) {
+                    newestAge = voiceAges_[slot];
+                    keepSlot = slot;
+                }
+            }
+            for (size_t slot = 0; slot < kPolyphony; ++slot) {
+                if (slot != keepSlot) resetSlot(slot);
+            }
+        }
+        monoWasEnabled_ = monoMode;
+    }
 }
 
 void KickEngine::triggerNote(
@@ -130,34 +171,40 @@ void KickEngine::triggerNote(
     float velocity,
     float effectiveTailMs,
     bool reverseCue, int onlyLayer, int midiChannel) noexcept {
-    synchronizeAmpMode(settings.synth.ampEnabled);
+    synchronizePlaybackMode(settings.synth.ampEnabled, settings.monoMode);
     velocity = unit(velocity);
     KickSettings voiceSettings = settings.synth;
     voiceSettings.ampEnabled = voiceSettings.ampEnabled && midiChannel > 0;
     size_t voiceSlot = 0;
     if (voiceSettings.ampEnabled) {
-        const auto active = [&](size_t slot) {
-            for (size_t layer = 0; layer < kNumSoundLayers; ++layer)
-                if (forwardVoices_[slot * kNumSoundLayers + layer].isActive() || reverseVoices_[slot * kNumSoundLayers + layer].isActive()) return true;
-            return false;
-        };
-        bool found = false;
-        for (size_t slot = 1; slot < kPolyphony; ++slot) {
-            if (active(slot) && voiceNotes_[slot] == midiNote && voiceChannels_[slot] == midiChannel) { voiceSlot = slot; found = true; break; }
-        }
-        if (!found) {
-            for (size_t slot = 1; slot < kPolyphony; ++slot) {
-                if (!active(slot)) { voiceSlot = slot; found = true; break; }
+        if (settings.monoMode) {
+            voiceSlot = 1;
+            for (size_t slot = 0; slot < kPolyphony; ++slot) {
+                if (slot != voiceSlot) resetSlot(slot);
             }
-        }
-        if (!found) voiceSlot = static_cast<size_t>(std::min_element(voiceAges_.begin() + 1, voiceAges_.end()) - voiceAges_.begin());
-        for (size_t layer = 0; layer < kNumSoundLayers; ++layer) {
-            forwardVoices_[voiceSlot * kNumSoundLayers + layer].reset();
-            reverseVoices_[voiceSlot * kNumSoundLayers + layer].reset();
+        } else {
+            const auto active = [&](size_t slot) {
+                for (size_t layer = 0; layer < kNumSoundLayers; ++layer)
+                    if (forwardVoices_[slot * kNumSoundLayers + layer].isActive() || reverseVoices_[slot * kNumSoundLayers + layer].isActive()) return true;
+                return false;
+            };
+            bool found = false;
+            for (size_t slot = 1; slot < kPolyphony; ++slot) {
+                if (active(slot) && voiceNotes_[slot] == midiNote && voiceChannels_[slot] == midiChannel) { voiceSlot = slot; found = true; break; }
+            }
+            if (!found) {
+                for (size_t slot = 1; slot < kPolyphony; ++slot) {
+                    if (!active(slot)) { voiceSlot = slot; found = true; break; }
+                }
+            }
+            if (!found) voiceSlot = static_cast<size_t>(std::min_element(voiceAges_.begin() + 1, voiceAges_.end()) - voiceAges_.begin());
+            resetSlot(voiceSlot);
         }
         voiceNotes_[voiceSlot] = midiNote;
         voiceChannels_[voiceSlot] = midiChannel;
         voiceAges_[voiceSlot] = ++voiceCounter_;
+    } else if (settings.monoMode) {
+        for (size_t slot = 1; slot < kPolyphony; ++slot) resetSlot(slot);
     }
     if (effectiveTailMs > 0.0f) {
         const float attack = std::clamp(voiceSettings.attackMs, 0.05f, 10.0f);
@@ -194,6 +241,8 @@ void KickEngine::triggerNote(
         }
         if (reverseLevel > 0.001f) {
             reverseVoices_[voiceIndex].startReverse(voiceSettings, midiNote, velocity, length, layer, reverseLevel);
+        } else if (settings.monoMode) {
+            reverseVoices_[voiceIndex].reset();
         }
         if (forwardLevel > 0.001f) {
             forwardVoices_[voiceIndex].start(voiceSettings, midiNote, velocity, layer, forwardLevel);
@@ -223,7 +272,7 @@ void KickEngine::process(
     const EngineSettings& settings = liveSettings;
     if (channels == nullptr || numChannels <= 0 || numSamples <= 0) return;
 
-    synchronizeAmpMode(settings.synth.ampEnabled);
+    synchronizePlaybackMode(settings.synth.ampEnabled, settings.monoMode);
     const double hostBpm = safeTempo(transport.bpm);
     const double hostBeatsPerBar = std::clamp(std::isfinite(transport.beatsPerBar) ? transport.beatsPerBar : 4.0, 1.0, 16.0);
     const bool hostPpqAvailable = transport.ppqPosition.has_value() && std::isfinite(*transport.ppqPosition);
@@ -373,7 +422,7 @@ void KickEngine::process(
             });
         }
 
-        synchronizeAmpMode(settings.synth.ampEnabled);
+        synchronizePlaybackMode(settings.synth.ampEnabled, settings.monoMode);
         const double finalBpm = settings.manualBpm > 0 ? safeTempo(settings.manualBpm) : hostBpm;
         ppqCursor = ppq + finalBpm / (60.0 * sampleRate_);
         currentBpm_ = finalBpm;

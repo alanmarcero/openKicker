@@ -36,6 +36,7 @@ inline constexpr const char* kDecayShape = "decay_shape";
 inline constexpr const char* kLowCutHz = "low_cut_hz";
 
 inline constexpr const char* kAmpEnabled = "amp_enabled";
+inline constexpr const char* kMonoMode = "mono_mode";
 inline constexpr const char* kAmpAttack = "amp_attack_ms";
 inline constexpr const char* kAmpDecay = "amp_decay_ms";
 inline constexpr const char* kAmpSustain = "amp_sustain";

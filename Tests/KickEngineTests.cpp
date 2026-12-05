@@ -522,4 +522,45 @@ TEST_CASE("Host tails include active filter decay and then reach zero", "[follow
     REQUIRE_THAT(static_cast<float>(engine.remainingTailSeconds()), WithinAbs(0.0f, 0.0001f));
 }
 
+TEST_CASE("Mono mode never stacks held or consecutive kick voices", "[engine][mono]") {
+    core::KickEngine engine;
+    engine.prepare(48000.0);
+    core::EngineSettings settings{};
+    settings.synth.ampEnabled = true;
+    settings.synth.ampAttackMs = 0.0f;
+    settings.synth.ampDecayMs = 100.0f;
+    settings.synth.ampSustain = 1.0f;
+    settings.synth.ampReleaseMs = 0.0f;
+    settings.monoMode = false;
+
+    std::vector<float> output(256, 0.0f);
+    float* channel = output.data();
+    const std::array<core::MidiInputEvent, 2> polyNotes{
+        core::MidiTrigger{0, 36, 1.0f, false, 1},
+        core::MidiTrigger{64, 48, 1.0f, false, 1}
+    };
+    engine.process(settings, {128.0, 0.0, 4.0, true}, {}, &channel, 1, 256, {}, polyNotes);
+    REQUIRE(engine.activeNoteCount() == 2);
+
+    settings.monoMode = true;
+    engine.process(settings, {128.0, 0.01, 4.0, true}, {}, &channel, 1, 64);
+    REQUIRE(engine.activeNoteCount() == 1);
+
+    engine.reset();
+    const std::array<core::MidiInputEvent, 2> monoNotes{
+        core::MidiTrigger{0, 36, 1.0f, false, 1},
+        core::MidiTrigger{64, 48, 1.0f, false, 1}
+    };
+    engine.process(settings, {128.0, 0.0, 4.0, true}, {}, &channel, 1, 256, {}, monoNotes);
+    REQUIRE(engine.activeNoteCount() == 1);
+
+    const std::array<core::MidiInputEvent, 1> staleOff{ core::MidiNoteOff{0, 36, 1} };
+    engine.process(settings, {128.0, 0.02, 4.0, true}, {}, &channel, 1, 64, {}, staleOff);
+    REQUIRE(engine.activeNoteCount() == 1);
+
+    const std::array<core::MidiInputEvent, 1> currentOff{ core::MidiNoteOff{0, 48, 1} };
+    engine.process(settings, {128.0, 0.03, 4.0, true}, {}, &channel, 1, 64, {}, currentOff);
+    REQUIRE(engine.activeNoteCount() == 0);
+}
+
 

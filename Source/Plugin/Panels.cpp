@@ -173,6 +173,7 @@ KickSynthPanel::KickSynthPanel(OpenEdmKickProcessor& processor)
       subTail_(processor.parameters, params::kSubTailMs, "Sub tail", theme::kMint),
       lowCut_(processor.parameters, params::kLowCutHz, "Low cut", theme::kMint),
       ampEnabled_(processor.parameters, params::kAmpEnabled, "Hold MIDI notes", theme::kViolet),
+      monoMode_(processor.parameters, params::kMonoMode, "Mono mode", theme::kViolet),
       ampAttack_(processor.parameters, params::kAmpAttack, "Attack", theme::kMint),
       ampDecay_(processor.parameters, params::kAmpDecay, "Decay", theme::kMint),
       ampSustain_(processor.parameters, params::kAmpSustain, "Sustain", theme::kMint),
@@ -194,14 +195,14 @@ KickSynthPanel::KickSynthPanel(OpenEdmKickProcessor& processor)
              &eqLow_, &eqMid_, &eqHigh_, &stereoWidth_, &output_, &ceiling_, &limiter_, &meter_, &waveform_},
         [this](juce::Component* component) { addAndMakeVisible(component); });
 
-    std::ranges::for_each(std::array<juce::Component*, 5>{&ampEnabled_, &ampAttack_, &ampDecay_, &ampSustain_, &ampRelease_},
+    std::ranges::for_each(std::array<juce::Component*, 6>{&ampEnabled_, &monoMode_, &ampAttack_, &ampDecay_, &ampSustain_, &ampRelease_},
         [this](juce::Component* component) { addAndMakeVisible(component); });
     const std::array<juce::StringArray, 6> groups{{
         {params::kSweepOctaves, params::kSweepMs, params::kSweepShape, params::kSnapOctaves, params::kSnapMs},
         {params::kBodyTone, params::kBodyModel, params::kBodyModelExtra, params::kBodyColor, params::kBodyDetail, params::kBodyFold, params::kBodyDamping, params::kKnockHz, params::kKnockDb, params::kToneHz, params::kSubLevel, params::kSubOctave, params::kStartPhase},
         {params::kClickType, params::kClickLevel, params::kClickHz, params::kClickMs, params::kClickPunch},
         {params::kAttackMs, params::kHoldMs, params::kDecayMs, params::kDecayShape, params::kSubTailMs, params::kLowCutHz},
-        {params::kAmpEnabled, params::kAmpAttack, params::kAmpDecay, params::kAmpSustain, params::kAmpRelease},
+        {params::kAmpEnabled, params::kMonoMode, params::kAmpAttack, params::kAmpDecay, params::kAmpSustain, params::kAmpRelease},
         {params::kEqLowFreq, params::kEqLowDb, params::kEqMidFreq, params::kEqMidDb, params::kEqHighFreq, params::kEqHighDb,
          params::kStereoWidth, params::kOutput, params::kCeiling, params::kLimiterEnabled}
     }};
@@ -229,6 +230,7 @@ KickSynthPanel::KickSynthPanel(OpenEdmKickProcessor& processor)
     eqMid_.setTooltip(::suite::eq::kMidTip);
     eqHigh_.setTooltip(::suite::eq::kHighTip);
     ampEnabled_.setTooltip("Hold incoming MIDI notes until note-off and shape them with attack, decay, sustain and release.");
+    monoMode_.setTooltip("Limit playback to a single voice so consecutive kicks never stack.");
     ampEnabled_.button().getToggleStateValue().addListener(this);
     setAdvancedMode(false);
     refreshActivity();
@@ -335,7 +337,10 @@ void KickSynthPanel::resized() {
     });
     auto scope = cards[6];
     auto mode = scope.removeFromRight(kMidiModeWidth);
-    ampEnabled_.setBounds(mode.withTrimmedTop(18).reduced(8, 0));
+    auto modeBody = mode.withTrimmedTop(20).reduced(8, 2);
+    const int toggleHeight = modeBody.getHeight() / 2;
+    ampEnabled_.setBounds(modeBody.removeFromTop(toggleHeight));
+    monoMode_.setBounds(modeBody);
     waveform_.setBounds(scope.withTrimmedRight(kCardGap));
     placeRow(cards[0], 0, rows, { &sweepOctaves_, &sweepMs_, &sweepShape_, &keyTracking_ });
     {
