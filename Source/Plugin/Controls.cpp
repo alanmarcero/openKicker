@@ -663,6 +663,13 @@ Toggle::Toggle(Apvts& state, const juce::String& parameterId, const juce::String
 }
 void Toggle::resized() {
     auto area = getLocalBounds();
+    if (area.getHeight() < kRoutingHeight + 28) {
+        auto routingArea = area.removeFromRight(kRoutingHeight);
+        routing_->setBounds(routingArea.withSizeKeepingCentre(kRoutingHeight, kRoutingHeight));
+        area.removeFromRight(4);
+        button_.setBounds(area.withSizeKeepingCentre(area.getWidth(), std::min(40, area.getHeight())));
+        return;
+    }
     routing_->setBounds(area.removeFromBottom(kRoutingHeight).withSizeKeepingCentre(std::min(area.getWidth(), 82), kRoutingHeight));
     button_.setBounds(area.withSizeKeepingCentre(area.getWidth(), std::min(40, area.getHeight())));
 }

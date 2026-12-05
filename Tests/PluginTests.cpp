@@ -1687,3 +1687,42 @@ TEST_CASE("Mono mode parameter persists and renders without stacking", "[plugin]
     restored.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
     REQUIRE(restored.parameters.getRawParameterValue(openedmkick::params::kMonoMode)->load() > 0.5f);
 }
+
+TEST_CASE("MIDI playback toggles remain clearly sized in compact and advanced views", "[plugin][mono]") {
+    juce::ScopedJuceInitialiser_GUI gui;
+    OpenEdmKickProcessor processor;
+    auto* editor = dynamic_cast<OpenEdmKickEditor*>(processor.createEditorIfNeeded());
+    REQUIRE(editor != nullptr);
+
+    auto findById = [](auto& self, juce::Component& root, const juce::String& id) -> juce::Component* {
+        if (root.getComponentID() == id) return &root;
+        for (auto* child : root.getChildren()) {
+            if (auto* found = self(self, *child, id)) return found;
+        }
+        return nullptr;
+    };
+
+    auto checkToggles = [editor, &findById]() {
+        auto* ampButton = findById(findById, *editor, openedmkick::params::kAmpEnabled);
+        auto* monoButton = findById(findById, *editor, openedmkick::params::kMonoMode);
+        auto* ampRouting = findById(findById, *editor, juce::String("routing_") + openedmkick::params::kAmpEnabled);
+        auto* monoRouting = findById(findById, *editor, juce::String("routing_") + openedmkick::params::kMonoMode);
+        REQUIRE(ampButton != nullptr);
+        REQUIRE(monoButton != nullptr);
+        REQUIRE(ampRouting != nullptr);
+        REQUIRE(monoRouting != nullptr);
+        CHECK(ampButton->getHeight() >= 40);
+        CHECK(monoButton->getHeight() >= 40);
+        CHECK(ampButton->getWidth() >= 100);
+        CHECK(monoButton->getWidth() >= 100);
+        CHECK(ampRouting->getWidth() >= 40);
+        CHECK(monoRouting->getWidth() >= 40);
+        CHECK_FALSE(ampButton->getBoundsInParent().intersects(ampRouting->getBoundsInParent()));
+        CHECK_FALSE(monoButton->getBoundsInParent().intersects(monoRouting->getBoundsInParent()));
+    };
+
+    checkToggles();
+    editor->setAdvancedView(true);
+    checkToggles();
+    delete editor;
+}
