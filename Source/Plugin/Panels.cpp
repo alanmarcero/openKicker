@@ -18,7 +18,7 @@ namespace theme = openedmkick::theme;
 
 constexpr int kCardGap = 8;
 constexpr int kCompactGap = 4;
-constexpr int kMidiModeWidth = 164;
+constexpr int kMidiModeWidth = 192;
 constexpr int kCardHeader = 43;
 constexpr int kSectionLockWidth = 112;
 constexpr int kSectionLockHeight = 40;
@@ -292,7 +292,7 @@ void KickSynthPanel::setAdvancedMode(bool advanced) {
 std::array<juce::Rectangle<int>, 7> KickSynthPanel::sections() const {
     auto area = getLocalBounds();
     const int gap = advancedMode_ ? kCardGap : kCompactGap;
-    const auto scope = area.removeFromTop(advancedMode_ ? 112 : 98);
+    const auto scope = area.removeFromTop(advancedMode_ ? 112 : 108);
     area.removeFromTop(gap);
     const auto output = area.removeFromBottom(advancedMode_ ? 190 : 162);
     area.removeFromBottom(gap);
@@ -325,7 +325,7 @@ void KickSynthPanel::paint(juce::Graphics& g) {
     auto mode = cards[6].withLeft(cards[6].getRight() - kMidiModeWidth);
     g.setColour(theme::kSteel);
     g.fillRoundedRectangle(mode.toFloat(), 9);
-    drawSmallLabel(g, mode.reduced(12, 4).removeFromTop(18), "MIDI playback", theme::kText.withAlpha(0.85f));
+    drawSmallLabel(g, mode.reduced(10, 3).removeFromTop(16), "MIDI playback", theme::kText.withAlpha(0.85f));
 }
 
 void KickSynthPanel::resized() {
@@ -338,8 +338,10 @@ void KickSynthPanel::resized() {
     auto scope = cards[6];
     auto mode = scope.removeFromRight(kMidiModeWidth);
     auto modeBody = mode.withTrimmedTop(20).reduced(8, 2);
-    const int toggleHeight = modeBody.getHeight() / 2;
+    constexpr int kToggleGap = 4;
+    const int toggleHeight = std::max(0, (modeBody.getHeight() - kToggleGap) / 2);
     ampEnabled_.setBounds(modeBody.removeFromTop(toggleHeight));
+    modeBody.removeFromTop(kToggleGap);
     monoMode_.setBounds(modeBody);
     waveform_.setBounds(scope.withTrimmedRight(kCardGap));
     placeRow(cards[0], 0, rows, { &sweepOctaves_, &sweepMs_, &sweepShape_, &keyTracking_ });

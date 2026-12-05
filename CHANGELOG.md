@@ -1,5 +1,9 @@
 # Changelog
 
+## v3.12.1
+
+- Fix the MIDI playback toggle layout so Hold MIDI notes and Mono mode render at full height with side-by-side lock icons instead of being clipped.
+
 ## v3.12.0
 
 - Add Mono mode in the MIDI playback panel so kick voices never stack across consecutive or overlapping notes.
