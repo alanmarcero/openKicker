@@ -22,6 +22,8 @@ public:
     int defaultAssignment(const juce::String&) const;
     juce::PopupMenu midiMenu(const juce::String&) const;
     bool applyMenuChoice(const juce::String&, int);
+    juce::PopupMenu valueMenu(const juce::String&, std::vector<float>&, int firstId = 20000) const;
+    bool applyValueMenuChoice(const juce::String&, int, const std::vector<float>&, int firstId = 20000);
     std::function<void()> onActionAssigned;
     void assignActionCc(const juce::String&, int);
     int actionAssignment(const juce::String&) const;

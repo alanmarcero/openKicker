@@ -73,16 +73,22 @@ void ParameterControl::mouseDown(const juce::MouseEvent& event) {
         return;
     }
     juce::PopupMenu menu;
+    std::vector<float> valueItems;
     menu.addSubMenu("MIDI CC", routing.midiMenu(id_));
+    menu.addSubMenu("Value", routing.valueMenu(id_, valueItems));
     menu.addSubMenu("Lock MIDI CC", routing.actionMidiMenu("lock:" + id_, 1000));
     menu.addItem(200, routing.isLocked(id_) ? "Unlock for presets" : "Lock for presets");
     menu.addItem(201, "Reset to default");
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this),
-        [safe = juce::Component::SafePointer<ParameterControl>(this)](int selected) {
+        [safe = juce::Component::SafePointer<ParameterControl>(this), values = std::move(valueItems)](int selected) {
             if (safe == nullptr || selected == 0) return;
             auto& model = static_cast<OpenEdmKickProcessor&>(safe->state_.processor).routing();
             if (selected >= 1001 && selected <= 1129) {
                 model.applyActionMenuChoice("lock:" + safe->id_, selected - 1000);
+                safe->refresh();
+                return;
+            }
+            if (model.applyValueMenuChoice(safe->id_, selected, values)) {
                 safe->refresh();
                 return;
             }
@@ -558,14 +564,19 @@ void DualEqKnob::FreqReadout::mouseDown(const juce::MouseEvent& event) {
         const int current = suite::eq::nearestMidi(owner_.freqHz_, minMidi, maxMidi);
         auto menu = suite::eq::noteMenu(minMidi, maxMidi, current, 1000);
         auto& routing = static_cast<OpenEdmKickProcessor&>(owner_.state_.processor).routing();
+        std::vector<float> valueItems;
         menu.addSeparator();
         menu.addSubMenu("MIDI CC", routing.midiMenu(owner_.freqId_));
+        menu.addSubMenu("Value", routing.valueMenu(owner_.freqId_, valueItems));
         menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this),
-            [safe = juce::Component::SafePointer<FreqReadout>(this), minMidi, maxMidi](int itemId) {
+            [safe = juce::Component::SafePointer<FreqReadout>(this), minMidi, maxMidi,
+             values = std::move(valueItems)](int itemId) {
                 if (safe == nullptr) return;
                 auto& owner = safe->owner_;
                 auto& model = static_cast<OpenEdmKickProcessor&>(owner.state_.processor).routing();
-                if (model.applyMenuChoice(owner.freqId_, itemId)) return;
+                if (model.applyMenuChoice(owner.freqId_, itemId)
+                    || model.applyValueMenuChoice(owner.freqId_, itemId, values))
+                    return;
                 const auto midi = suite::eq::midiFromNoteItem(itemId, 1000, minMidi, maxMidi);
                 if (!midi || owner.freqAttachment_ == nullptr) return;
                 const float hz = suite::eq::noteToHz(*midi);
