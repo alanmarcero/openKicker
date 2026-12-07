@@ -10,22 +10,16 @@ namespace openedmkick::ui {
 using Apvts = juce::AudioProcessorValueTreeState;
 
 class ParameterControl final : public juce::Component,
-                               public juce::SettableTooltipClient,
                                private juce::Timer {
 public:
     ParameterControl(Apvts&, juce::String id, juce::Component& owner, juce::Component& input, bool attachChildren = true);
     ~ParameterControl() override;
     void bind(juce::String id);
-    void paint(juce::Graphics&) override;
     void mouseDown(const juce::MouseEvent&) override;
-    bool keyPressed(const juce::KeyPress&) override;
-    void focusGained(FocusChangeType) override { repaint(); }
-    void focusLost(FocusChangeType) override { repaint(); }
     void refresh();
     // A merged switch shows on while either parameter is on.
     void mirrorPartner(juce::String id) { partnerId_ = std::move(id); }
 private:
-    void updateTitle();
     void timerCallback() override { refresh(); }
     Apvts& state_;
     juce::String id_;
@@ -35,32 +29,31 @@ private:
     bool attachChildren_ = true;
 };
 
-class SectionLock final : public suite::MidiActionButton, private juce::Timer {
+template <typename Widget>
+class RoutedPopupGuard : public Widget {
 public:
-    SectionLock(Apvts&, juce::String name, juce::StringArray ids, juce::String sectionTitle = {});
-    const juce::StringArray& parameterIds() const noexcept { return ids_; }
-    void bind(juce::StringArray ids);
+    using Widget::Widget;
+    void mouseDown(const juce::MouseEvent& event) override {
+        popupClick_ = event.mods.isPopupMenu() || event.mods.isAltDown();
+        if (!popupClick_) Widget::mouseDown(event);
+    }
+    void mouseDrag(const juce::MouseEvent& event) override {
+        if (!popupClick_) Widget::mouseDrag(event);
+    }
+    void mouseUp(const juce::MouseEvent& event) override {
+        if (!popupClick_) Widget::mouseUp(event);
+        popupClick_ = false;
+    }
+    void mouseDoubleClick(const juce::MouseEvent& event) override {
+        if (!event.mods.isPopupMenu() && !event.mods.isAltDown()) Widget::mouseDoubleClick(event);
+    }
 private:
-    void timerCallback() override;
-    Apvts& state_;
-    juce::StringArray ids_;
-    juce::String sectionTitle_;
+    bool popupClick_ = false;
 };
 
-class RoutedSlider : public juce::Slider {
-public:
-    using juce::Slider::Slider;
-    void mouseDown(const juce::MouseEvent& event) override { if (!event.mods.isPopupMenu()) juce::Slider::mouseDown(event); }
-};
-class RoutedChoice : public juce::ComboBox {
-public:
-    void mouseDown(const juce::MouseEvent& event) override { if (!event.mods.isPopupMenu()) juce::ComboBox::mouseDown(event); }
-};
-class RoutedButton : public juce::TextButton {
-public:
-    using juce::TextButton::TextButton;
-    void mouseDown(const juce::MouseEvent& event) override { if (!event.mods.isPopupMenu()) juce::TextButton::mouseDown(event); }
-};
+using RoutedSlider = RoutedPopupGuard<juce::Slider>;
+using RoutedChoice = RoutedPopupGuard<juce::ComboBox>;
+using RoutedButton = RoutedPopupGuard<juce::TextButton>;
 
 class Knob : public juce::Component {
 public:

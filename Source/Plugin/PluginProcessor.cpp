@@ -84,12 +84,6 @@ void OpenEdmKickProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 void OpenEdmKickProcessor::dispatchMidiActions() {
     juce::String id;
     while (routing_.popAction(id)) {
-        if (id.startsWith("lock:")) {
-            const auto parameterId = id.substring(5);
-            routing_.setLocked(parameterId, !routing_.isLocked(parameterId));
-            continue;
-        }
-        if (routing_.performSectionAction(id)) continue;
         if (auto* editor = dynamic_cast<OpenEdmKickEditor*>(getActiveEditor())) {
             if (editor->performMidiAction(id)) continue;
         }

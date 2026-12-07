@@ -14,8 +14,6 @@ public:
     void manualValue(const juce::String&, float);
     void setLocked(const juce::String&, bool);
     bool isLocked(const juce::String&) const;
-    void toggleSection(const juce::StringArray&);
-    bool sectionLocked(const juce::StringArray&) const;
     void assignCc(const juce::String&, int);
     int assignment(const juce::String&) const;
     std::bitset<128> assignedControllers() const noexcept;
@@ -28,8 +26,6 @@ public:
     void assignActionCc(const juce::String&, int);
     int actionAssignment(const juce::String&) const;
     bool hasAction(const juce::String&) const;
-    void registerSectionAction(const juce::String&, const juce::StringArray&);
-    bool performSectionAction(const juce::String&);
     juce::PopupMenu actionMidiMenu(const juce::String&, int offset = 0) const;
     bool applyActionMenuChoice(const juce::String&, int);
     bool captureActionCc(int controller, int value) noexcept;
@@ -61,7 +57,6 @@ public:
 private:
     struct ActionEntry {
         juce::String id, title;
-        juce::StringArray targets;
         std::atomic<int> cc{-1};
         std::atomic<bool> pressed{false};
     };

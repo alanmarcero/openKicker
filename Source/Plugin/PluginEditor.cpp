@@ -40,7 +40,7 @@ public:
     ~MidiActionBinding() override { if (button_ != nullptr) button_->removeMouseListener(this); }
 private:
     void mouseDown(const juce::MouseEvent& event) override {
-        if (!event.mods.isPopupMenu() || button_ == nullptr) return;
+        if ((!event.mods.isPopupMenu() && !event.mods.isAltDown()) || button_ == nullptr) return;
         auto safe = button_;
         auto* routing = &routing_;
         const auto id = id_;
@@ -206,7 +206,7 @@ bool OpenEdmKickEditor::performMidiAction(const juce::String& id) {
 }
 
 void OpenEdmKickEditor::mouseDown(const juce::MouseEvent& event) {
-    if (event.mods.isPopupMenu())
+    if (event.mods.isPopupMenu() || event.mods.isAltDown())
         processor_.routing().showAllParametersMenu(*this);
 }
 

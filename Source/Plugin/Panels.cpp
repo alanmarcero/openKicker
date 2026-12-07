@@ -20,8 +20,6 @@ constexpr int kCardGap = 8;
 constexpr int kCompactGap = 4;
 constexpr int kMidiModeWidth = 192;
 constexpr int kCardHeader = 43;
-constexpr int kSectionLockWidth = 112;
-constexpr int kSectionLockHeight = 40;
 constexpr float kMeterFloorDb = -36.0f;
 
 void setControlsVisible(std::initializer_list<juce::Component*> controls, bool visible) {
@@ -197,21 +195,6 @@ KickSynthPanel::KickSynthPanel(OpenEdmKickProcessor& processor)
 
     std::ranges::for_each(std::array<juce::Component*, 6>{&ampEnabled_, &monoMode_, &ampAttack_, &ampDecay_, &ampSustain_, &ampRelease_},
         [this](juce::Component* component) { addAndMakeVisible(component); });
-    const std::array<juce::StringArray, 6> groups{{
-        {params::kSweepOctaves, params::kSweepMs, params::kSweepShape, params::kSnapOctaves, params::kSnapMs},
-        {params::kBodyTone, params::kBodyModel, params::kBodyModelExtra, params::kBodyColor, params::kBodyDetail, params::kBodyFold, params::kBodyDamping, params::kKnockHz, params::kKnockDb, params::kToneHz, params::kSubLevel, params::kSubOctave, params::kStartPhase},
-        {params::kClickType, params::kClickLevel, params::kClickHz, params::kClickMs, params::kClickPunch},
-        {params::kAttackMs, params::kHoldMs, params::kDecayMs, params::kDecayShape, params::kSubTailMs, params::kLowCutHz},
-        {params::kAmpEnabled, params::kMonoMode, params::kAmpAttack, params::kAmpDecay, params::kAmpSustain, params::kAmpRelease},
-        {params::kEqLowFreq, params::kEqLowDb, params::kEqMidFreq, params::kEqMidDb, params::kEqHighFreq, params::kEqHighDb,
-         params::kStereoWidth, params::kOutput, params::kCeiling, params::kLimiterEnabled}
-    }};
-    const std::array<juce::String, 6> names{"dive", "body", "transient", "tail", "adsr", "output"};
-    const std::array<juce::String, 6> titles{"Pitch dive", "Body & sub", "Transient", "One-shot tail", "MIDI envelope", "Output"};
-    std::ranges::for_each(std::views::iota(size_t{0}, groups.size()), [&](size_t i) {
-        sectionLocks_.push_back(std::make_unique<SectionLock>(processor.parameters, names[i], groups[i], titles[i]));
-        addAndMakeVisible(*sectionLocks_.back());
-    });
     sweepOctaves_.setTooltip("How far above the played MIDI note the opening of the kick starts.");
     keyTracking_.setTooltip(::suite::eq::kKeyTrackingTip);
     sweepMs_.setTooltip("Time for the pitch dive to reach the incoming MIDI note.");
@@ -282,8 +265,8 @@ void KickSynthPanel::setAdvancedMode(bool advanced) {
     setControlsVisible({ &sweepShape_, &snapOctaves_, &snapMs_, &knockHz_,
                          &toneHz_, &subOctave_, &startPhase_, &bodyColor_, &bodyDetail_, &bodyFold_, &bodyDamping_, &attack_, &decayShape_, &subTail_, &lowCut_ }, advanced);
     heldNotes_ = ampEnabled_.button().getToggleState();
-    setControlsVisible({ &hold_, &decay_, sectionLocks_[3].get() }, advanced || !heldNotes_);
-    setControlsVisible({ &ampAttack_, &ampDecay_, &ampSustain_, &ampRelease_, sectionLocks_[4].get() }, advanced || heldNotes_);
+    setControlsVisible({ &hold_, &decay_ }, advanced || !heldNotes_);
+    setControlsVisible({ &ampAttack_, &ampDecay_, &ampSustain_, &ampRelease_ }, advanced || heldNotes_);
     refreshActivity();
     resized();
     repaint();
@@ -331,10 +314,6 @@ void KickSynthPanel::paint(juce::Graphics& g) {
 void KickSynthPanel::resized() {
     const auto cards = sections();
     const int rows = advancedMode_ ? 2 : 1;
-    std::ranges::for_each(std::views::iota(size_t{0}, sectionLocks_.size()), [&](size_t i) {
-        sectionLocks_[i]->setBounds(cards[i].getRight() - kSectionLockWidth - 10, cards[i].getY() + 3,
-                                    kSectionLockWidth, kSectionLockHeight);
-    });
     auto scope = cards[6];
     auto mode = scope.removeFromRight(kMidiModeWidth);
     auto modeBody = mode.withTrimmedTop(20).reduced(8, 2);
@@ -492,19 +471,6 @@ EffectsPanel::EffectsPanel(OpenEdmKickProcessor& processor)
     std::ranges::for_each(std::array<juce::Component*, 5>{
         &highPassMidi_, &lowPassMidi_, &midiVolume_, &midiExpression_, &midiBrightness_},
         [this](juce::Component* component) { addAndMakeVisible(component); });
-    const std::array<juce::StringArray, 4> groups{{
-        {params::kReverseEnabled, params::kReverseMode, params::kReverseMix, params::kClockSync, params::kTempoBpm, params::kTimeSignature},
-        {params::kDistType, params::kDistDrive, params::kDistTone, params::kDistMix},
-        {params::kCompThresh, params::kCompRatio, params::kCompAttack, params::kCompRelease, params::kCompMakeup, params::kCompMix},
-        {params::kReverbSize, params::kReverbDecay, params::kReverbDamp, params::kReverbGate, params::kReverbMix,
-         params::kHighPass, params::kLowPass, params::kHighPassMidi, params::kLowPassMidi,
-         params::kMidiVolume, params::kMidiExpression, params::kMidiBrightness}
-    }};
-    const std::array<juce::String, 4> titles{"Reverse", "Drive", "Compressor", "Reverb & filters"};
-    std::ranges::for_each(std::views::iota(size_t{0}, groups.size()), [&](size_t i) {
-        sectionLocks_.push_back(std::make_unique<SectionLock>(processor.parameters, "fx_" + juce::String(i), groups[i], titles[i]));
-        addAndMakeVisible(*sectionLocks_.back());
-    });
     setAdvancedMode(false);
     refreshActivity();
     startTimerHz(10);
@@ -570,8 +536,7 @@ void EffectsPanel::paint(juce::Graphics& g) {
 void EffectsPanel::resized() {
     auto cards = sections();
     std::ranges::for_each(std::views::iota(size_t{0}, cards.size()), [&](size_t i) {
-        sectionLocks_[i]->setBounds(14, cards[i].getY() + 48, kSectionLockWidth, kSectionLockHeight);
-        cards[i] = cards[i].withTrimmedLeft(154).reduced(8, 8);
+        cards[i] = cards[i].withTrimmedLeft(136).reduced(8, 8);
     });
     layoutWeightedRow(cards[0], { {&reverseEnabled_, 1.0f}, {&reverseMode_, 1.3f}, {&reverseMix_, 1.0f},
                                   {&clockSync_, 1.0f}, {&tempo_, 1.0f}, {&timeSig_, 1.0f} }, 4);
