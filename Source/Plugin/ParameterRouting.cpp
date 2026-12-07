@@ -1,5 +1,7 @@
 #include "ParameterRouting.h"
 #include <algorithm>
+#include <cmath>
+#include <ranges>
 
 ParameterRouting::ParameterRouting(juce::AudioProcessorValueTreeState& state) : processor_(state.processor) {
     const auto addAction = [this](juce::String id, juce::String title) {
@@ -110,6 +112,84 @@ bool ParameterRouting::applyMenuChoice(const juce::String& id, int choice) {
         assignCc(id, cc);
         processor_.updateHostDisplay(juce::AudioProcessor::ChangeDetails{}.withNonParameterStateChanged(true));
     }
+    return true;
+}
+
+juce::PopupMenu ParameterRouting::valueMenu(const juce::String& id, std::vector<float>& values, int firstId) const {
+    juce::PopupMenu menu;
+    values.clear();
+    const auto* entry = find(id);
+    if (entry == nullptr) return menu;
+    auto& parameter = *entry->parameter;
+    const auto range = parameter.getNormalisableRange();
+    const float currentNorm = parameter.convertTo0to1(entry->effective.load());
+
+    auto addValue = [&](float norm) {
+        const int itemId = firstId + static_cast<int>(values.size());
+        values.push_back(norm);
+        menu.addItem(itemId, parameter.getText(norm, 64), true, std::fabs(currentNorm - norm) < 1e-4f);
+    };
+
+    const bool isInt = dynamic_cast<juce::AudioParameterInt*>(&parameter) != nullptr
+                       || dynamic_cast<juce::AudioParameterChoice*>(&parameter) != nullptr
+                       || dynamic_cast<juce::AudioParameterBool*>(&parameter) != nullptr;
+    const bool discreteFloat = !isInt && range.interval >= 1.0f && range.skew == 1.0f
+                               && (range.end - range.start) <= 32.0f * range.interval;
+    if (isInt || discreteFloat) {
+        const int lo = juce::roundToInt(range.start);
+        const int hi = juce::roundToInt(range.end);
+        const int count = hi - lo + 1;
+        if (discreteFloat) {
+            const int step = std::max(1, juce::roundToInt(range.interval));
+            const int steps = (hi - lo) / step + 1;
+            std::ranges::for_each(std::views::iota(0, steps), [&](int i) {
+                addValue(parameter.convertTo0to1(static_cast<float>(lo + i * step)));
+            });
+            return menu;
+        }
+        if (count <= 32) {
+            std::ranges::for_each(std::views::iota(lo, hi + 1), [&](int v) {
+                addValue(parameter.convertTo0to1(static_cast<float>(v)));
+            });
+            return menu;
+        }
+        if (count <= 260) {
+            const int step = count <= 130 ? 5 : 10;
+            const int anchor = (lo == 0 && hi == 254) ? 127 : 0;
+            int prev = lo - 1;
+            auto pushInt = [&](int v) {
+                v = juce::jlimit(lo, hi, v);
+                if (v <= prev) return;
+                addValue(parameter.convertTo0to1(static_cast<float>(v)));
+                prev = v;
+            };
+            pushInt(lo);
+            const int firstDisp = static_cast<int>(std::ceil(static_cast<double>(lo - anchor) / static_cast<double>(step))) * step;
+            const int ticks = std::max(0, (hi - anchor - firstDisp + step - 1) / step);
+            std::ranges::for_each(std::views::iota(0, ticks), [&](int i) {
+                pushInt(anchor + firstDisp + i * step);
+            });
+            pushInt(hi);
+            return menu;
+        }
+    }
+    std::ranges::for_each(std::views::iota(0, 21), [&](int i) {
+        addValue(static_cast<float>(i) / 20.0f);
+    });
+    return menu;
+}
+
+bool ParameterRouting::applyValueMenuChoice(const juce::String& id, int choice,
+                                            const std::vector<float>& values, int firstId) {
+    const int index = choice - firstId;
+    if (index < 0 || index >= static_cast<int>(values.size())) return false;
+    auto* entry = find(id);
+    if (entry == nullptr) return false;
+    const float norm = values[static_cast<size_t>(index)];
+    manualValue(id, entry->parameter->convertFrom0to1(norm));
+    entry->parameter->beginChangeGesture();
+    entry->parameter->setValueNotifyingHost(norm);
+    entry->parameter->endChangeGesture();
     return true;
 }
 
