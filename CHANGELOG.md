@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.12.2
+
+- Unifies parameter locking across all parameters under a single Right/Alt-click `Lock Param` menu item (checked when enabled) and removes separate lock icons and section locks.
+- Adds a Value submenu alongside MIDI CC in knob/control right-click menus.
+
 ## v3.12.1
 
 - Fix the MIDI playback toggle layout so Hold MIDI notes and Mono mode render at full height with side-by-side lock icons instead of being clipped.
