@@ -12,16 +12,17 @@ namespace openedmkick::ui {
 namespace {
 constexpr int kLabelHeight = 19;
 constexpr int kKnobValueHeight = 19;
-constexpr int kRoutingHeight = 40;
 constexpr float kLabelFont = 13.0f;
+
+bool isContextMenuTrigger(const juce::MouseEvent& event) noexcept {
+    return event.mods.isPopupMenu() || event.mods.isAltDown();
+}
 }
 
 ParameterControl::ParameterControl(Apvts& state, juce::String id, juce::Component& owner, juce::Component& input, bool attachChildren)
     : state_(state), id_(std::move(id)), owner_(owner), input_(input), attachChildren_(attachChildren) {
     setComponentID("routing_" + id_);
-    setWantsKeyboardFocus(true);
-    updateTitle();
-    setTooltip("Click to lock this value for presets. Right-click to assign MIDI CC.");
+    setInterceptsMouseClicks(false, false);
     owner_.addMouseListener(this, false);
     if (attachChildren_) {
         std::ranges::for_each(owner_.getChildren(), [this](juce::Component* child) {
@@ -38,56 +39,20 @@ ParameterControl::~ParameterControl() {
         });
     }
 }
-void ParameterControl::updateTitle() {
-    auto* parameter = state_.getParameter(id_);
-    const auto name = parameter != nullptr ? parameter->getName(128) : input_.getTitle();
-    setTitle("Lock " + (name.isNotEmpty() ? name : id_));
-}
-void ParameterControl::bind(juce::String id) { id_ = std::move(id); setComponentID("routing_" + id_); updateTitle(); refresh(); }
-void ParameterControl::paint(juce::Graphics& g) {
-    if (hasKeyboardFocus(true)) {
-        g.setColour(theme::kViolet);
-        g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(1.0f), 4.0f, 1.5f);
-    }
-    auto& routing = static_cast<OpenEdmKickProcessor&>(state_.processor).routing();
-    const bool locked = routing.isLocked(id_);
-    juce::Graphics::ScopedSaveState state(g);
-    g.setOrigin((getWidth() - 40) / 2, 2);
-    const auto ink = locked ? theme::kMint : theme::kTextDim;
-    const float alpha = locked ? 1.0f : (isMouseOver() ? 0.85f : 0.28f);
-    const float stroke = locked ? 1.8f : 1.35f;
-    g.setColour(ink.withAlpha(alpha));
-    juce::Path shackle;
-    shackle.startNewSubPath(15, 20);
-    shackle.lineTo(15, 16);
-    shackle.cubicTo(15, 10, 24, 10, 24, 16);
-    if (locked) shackle.lineTo(24, 20);
-    g.strokePath(shackle, juce::PathStrokeType(stroke));
-    g.drawRoundedRectangle(13, 19, 13, 10, 2, stroke);
-}
+void ParameterControl::bind(juce::String id) { id_ = std::move(id); setComponentID("routing_" + id_); refresh(); }
 void ParameterControl::mouseDown(const juce::MouseEvent& event) {
+    if (!isContextMenuTrigger(event)) return;
     auto& routing = static_cast<OpenEdmKickProcessor&>(state_.processor).routing();
-    if (!event.mods.isPopupMenu() && !(event.eventComponent == this && routing.assignment(id_) >= 0 && event.position.y >= 24)) {
-        if (event.eventComponent == this) routing.setLocked(id_, !routing.isLocked(id_));
-        repaint();
-        return;
-    }
     juce::PopupMenu menu;
     std::vector<float> valueItems;
+    menu.addItem(200, "Lock Param", true, routing.isLocked(id_));
     menu.addSubMenu("MIDI CC", routing.midiMenu(id_));
     menu.addSubMenu("Value", routing.valueMenu(id_, valueItems));
-    menu.addSubMenu("Lock MIDI CC", routing.actionMidiMenu("lock:" + id_, 1000));
-    menu.addItem(200, routing.isLocked(id_) ? "Unlock for presets" : "Lock for presets");
     menu.addItem(201, "Reset to default");
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this),
         [safe = juce::Component::SafePointer<ParameterControl>(this), values = std::move(valueItems)](int selected) {
             if (safe == nullptr || selected == 0) return;
             auto& model = static_cast<OpenEdmKickProcessor&>(safe->state_.processor).routing();
-            if (selected >= 1001 && selected <= 1129) {
-                model.applyActionMenuChoice("lock:" + safe->id_, selected - 1000);
-                safe->refresh();
-                return;
-            }
             if (model.applyValueMenuChoice(safe->id_, selected, values)) {
                 safe->refresh();
                 return;
@@ -103,13 +68,6 @@ void ParameterControl::mouseDown(const juce::MouseEvent& event) {
             safe->refresh();
         });
 }
-bool ParameterControl::keyPressed(const juce::KeyPress& key) {
-    if (key != juce::KeyPress::spaceKey && key != juce::KeyPress::returnKey) return false;
-    auto& routing = static_cast<OpenEdmKickProcessor&>(state_.processor).routing();
-    routing.setLocked(id_, !routing.isLocked(id_));
-    repaint();
-    return true;
-}
 void ParameterControl::refresh() {
     auto& routing = static_cast<OpenEdmKickProcessor&>(state_.processor).routing();
     {
@@ -119,30 +77,6 @@ void ParameterControl::refresh() {
         if (auto* choice = dynamic_cast<juce::ComboBox*>(&input_)) choice->setSelectedItemIndex(static_cast<int>(value), juce::dontSendNotification);
         if (auto* button = dynamic_cast<juce::Button*>(&input_)) button->setToggleState(value >= 0.5f, juce::dontSendNotification);
     }
-    repaint();
-}
-SectionLock::SectionLock(Apvts& state, juce::String name, juce::StringArray ids, juce::String sectionTitle)
-    : state_(state), ids_(std::move(ids)), sectionTitle_(std::move(sectionTitle)) {
-    setComponentID("section_lock_" + name);
-    static_cast<OpenEdmKickProcessor&>(state_.processor).routing().registerSectionAction(getComponentID(), ids_);
-    setTooltip("Keep this section’s settings when choosing another factory sound.");
-    setColour(juce::TextButton::buttonOnColourId, theme::kViolet);
-    onClick = [this] { static_cast<OpenEdmKickProcessor&>(state_.processor).routing().toggleSection(ids_); timerCallback(); };
-    startTimerHz(10);
-    timerCallback();
-}
-void SectionLock::bind(juce::StringArray ids) {
-    ids_ = std::move(ids);
-    static_cast<OpenEdmKickProcessor&>(state_.processor).routing().registerSectionAction(getComponentID(), ids_);
-    timerCallback();
-}
-void SectionLock::timerCallback() {
-    const bool locked = static_cast<OpenEdmKickProcessor&>(state_.processor).routing().sectionLocked(ids_);
-    const auto text = locked ? "Unlock section" : "Lock section";
-    setButtonText(text);
-    const auto verb = locked ? "Unlock " : "Lock ";
-    setTitle(sectionTitle_.isNotEmpty() ? verb + sectionTitle_ : text);
-    setToggleState(locked, juce::dontSendNotification);
 }
 
 Knob::Knob(Apvts& state, const juce::String& parameterId, const juce::String& title, juce::Colour accent)
@@ -209,10 +143,8 @@ void Knob::showEffectiveText(const juce::String& text) {
 
 void Knob::resized() {
     auto area = getLocalBounds();
-    auto group = area.withSizeKeepingCentre(std::min(area.getWidth(), 156), area.getHeight());
-    routing_->setBounds(group.getRight() - kRoutingHeight, group.getBottom() - kRoutingHeight, kRoutingHeight, kRoutingHeight);
+    auto group = area.withSizeKeepingCentre(std::min(area.getWidth(), 132), area.getHeight());
     title_.setBounds(group.removeFromTop(kLabelHeight));
-    group.removeFromRight(kRoutingHeight);
     const int boxHeight = std::min(kKnobValueHeight, std::max(0, group.getHeight() / 4));
     slider_.setTextBoxStyle(juce::Slider::TextBoxBelow, false, std::min(78, group.getWidth()), boxHeight);
     slider_.setBounds(group.withSizeKeepingCentre(std::min(124, group.getWidth()), std::min(104, group.getHeight())));
@@ -356,7 +288,7 @@ void DualEqKnob::updateFreqReadoutText() {
 }
 
 juce::Rectangle<float> DualEqKnob::dialBounds() const {
-    const auto middle = getLocalBounds().withTrimmedTop(16).withTrimmedBottom(kRoutingHeight + 4);
+    const auto middle = getLocalBounds().withTrimmedTop(16).withTrimmedBottom(4);
     const float size = static_cast<float>(std::min(58, std::min(middle.getWidth() - 56, middle.getHeight())));
     return juce::Rectangle<float>(static_cast<float>(middle.getX()) + 2.0f,
                                   middle.toFloat().getCentreY() - size * 0.5f,
@@ -364,7 +296,7 @@ juce::Rectangle<float> DualEqKnob::dialBounds() const {
 }
 
 juce::Rectangle<int> DualEqKnob::dbPillBounds() const {
-    const auto middle = getLocalBounds().withTrimmedTop(16).withTrimmedBottom(kRoutingHeight + 4);
+    const auto middle = getLocalBounds().withTrimmedTop(16);
     const int left = juce::roundToInt(dialBounds().getRight()) + 3;
     const int width = std::max(0, middle.getRight() - left - 1);
     const int cy = middle.getCentreY();
@@ -372,7 +304,7 @@ juce::Rectangle<int> DualEqKnob::dbPillBounds() const {
 }
 
 juce::Rectangle<int> DualEqKnob::freqPillBounds() const {
-    const auto middle = getLocalBounds().withTrimmedTop(16).withTrimmedBottom(kRoutingHeight + 4);
+    const auto middle = getLocalBounds().withTrimmedTop(16);
     const int left = juce::roundToInt(dialBounds().getRight()) + 3;
     const int width = std::max(0, middle.getRight() - left - 1);
     const int cy = middle.getCentreY();
@@ -434,19 +366,10 @@ void DualEqKnob::paint(juce::Graphics& g) {
     const bool freqFocused = freqReadout_.hasKeyboardFocus(true);
     g.setColour(freqFocused ? theme::kViolet : ringColour.withAlpha(hoveringFreq_ || draggingFreq_ ? 0.9f : 0.45f));
     g.drawRoundedRectangle(freqPill.reduced(0.5f), 4.0f, freqFocused ? 1.5f : 1.0f);
-
-    g.setColour(theme::kTextDim);
-    g.setFont(juce::FontOptions(11.5f, juce::Font::bold));
-    g.drawText("dB", dbRouting_->getBounds().getX(), dbRouting_->getY() - 12, dbRouting_->getWidth(), 14, juce::Justification::centred);
-    g.drawText("Note", freqRouting_->getBounds().getX(), freqRouting_->getY() - 12, freqRouting_->getWidth(), 14, juce::Justification::centred);
 }
 
 void DualEqKnob::resized() {
     auto area = getLocalBounds();
-    auto bottom = area.removeFromBottom(kRoutingHeight);
-    const int centerX = bottom.getCentreX();
-    dbRouting_->setBounds(centerX - 42, bottom.getY(), 40, kRoutingHeight);
-    freqRouting_->setBounds(centerX + 2, bottom.getY(), 40, kRoutingHeight);
     title_.setBounds(area.removeFromTop(16));
     const auto dial = dialBounds();
     const float innerSize = dial.getWidth() * 0.72f;
@@ -470,7 +393,7 @@ void DualEqKnob::mouseExit(const juce::MouseEvent&) {
 }
 
 void DualEqKnob::mouseDown(const juce::MouseEvent& event) {
-    if (event.mods.isPopupMenu() || !hitsOuterRing(event.position)) return;
+    if (isContextMenuTrigger(event) || !hitsOuterRing(event.position)) return;
     auto* param = state_.getParameter(freqId_);
     if (param == nullptr) return;
     draggingFreq_ = true;
@@ -501,7 +424,7 @@ void DualEqKnob::mouseUp(const juce::MouseEvent&) {
 }
 
 void DualEqKnob::mouseDoubleClick(const juce::MouseEvent& event) {
-    if (!hitsOuterRing(event.position)) return;
+    if (isContextMenuTrigger(event) || !hitsOuterRing(event.position)) return;
     auto* param = state_.getParameter(freqId_);
     if (param == nullptr) return;
     const float defaultHz = param->convertFrom0to1(param->getDefaultValue());
@@ -557,7 +480,7 @@ bool DualEqKnob::FreqReadout::keyPressed(const juce::KeyPress& key) {
 void DualEqKnob::FreqReadout::mouseMove(const juce::MouseEvent& event) { owner_.mouseMove(event.getEventRelativeTo(&owner_)); }
 void DualEqKnob::FreqReadout::mouseExit(const juce::MouseEvent& event) { owner_.mouseExit(event.getEventRelativeTo(&owner_)); }
 void DualEqKnob::FreqReadout::mouseDown(const juce::MouseEvent& event) {
-    if (event.mods.isPopupMenu()) {
+    if (isContextMenuTrigger(event)) {
         auto* param = owner_.state_.getParameter(owner_.freqId_);
         if (param == nullptr || owner_.freqAttachment_ == nullptr) return;
         const auto [minMidi, maxMidi] = openedmkick::params::eqBandMidiLimits(owner_.freqId_);
@@ -566,14 +489,19 @@ void DualEqKnob::FreqReadout::mouseDown(const juce::MouseEvent& event) {
         auto& routing = static_cast<OpenEdmKickProcessor&>(owner_.state_.processor).routing();
         std::vector<float> valueItems;
         menu.addSeparator();
+        menu.addItem(2000, "Lock Param", true, routing.isLocked(owner_.freqId_));
         menu.addSubMenu("MIDI CC", routing.midiMenu(owner_.freqId_));
         menu.addSubMenu("Value", routing.valueMenu(owner_.freqId_, valueItems));
         menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this),
             [safe = juce::Component::SafePointer<FreqReadout>(this), minMidi, maxMidi,
              values = std::move(valueItems)](int itemId) {
-                if (safe == nullptr) return;
+                if (safe == nullptr || itemId == 0) return;
                 auto& owner = safe->owner_;
                 auto& model = static_cast<OpenEdmKickProcessor&>(owner.state_.processor).routing();
+                if (itemId == 2000) {
+                    model.setLocked(owner.freqId_, !model.isLocked(owner.freqId_));
+                    return;
+                }
                 if (model.applyMenuChoice(owner.freqId_, itemId)
                     || model.applyValueMenuChoice(owner.freqId_, itemId, values))
                     return;
@@ -634,7 +562,6 @@ void Choice::bind(Apvts& state, const juce::String& parameterId) {
 void Choice::setTooltip(const juce::String& text) { box_.setTooltip(text); }
 void Choice::resized() {
     auto area = getLocalBounds();
-    routing_->setBounds(area.removeFromBottom(kRoutingHeight).withSizeKeepingCentre(std::min(area.getWidth(), 82), kRoutingHeight));
     if (title_.getText().isNotEmpty()) title_.setBounds(area.removeFromTop(kLabelHeight));
     box_.setBounds(area.withHeight(std::min(40, area.getHeight())).withY(area.getY() + (area.getHeight() - std::min(40, area.getHeight())) / 2));
 }
@@ -674,14 +601,6 @@ Toggle::Toggle(Apvts& state, const juce::String& parameterId, const juce::String
 }
 void Toggle::resized() {
     auto area = getLocalBounds();
-    if (area.getHeight() < kRoutingHeight + 28) {
-        auto routingArea = area.removeFromRight(kRoutingHeight);
-        routing_->setBounds(routingArea.withSizeKeepingCentre(kRoutingHeight, kRoutingHeight));
-        area.removeFromRight(4);
-        button_.setBounds(area.withSizeKeepingCentre(area.getWidth(), std::min(40, area.getHeight())));
-        return;
-    }
-    routing_->setBounds(area.removeFromBottom(kRoutingHeight).withSizeKeepingCentre(std::min(area.getWidth(), 82), kRoutingHeight));
     button_.setBounds(area.withSizeKeepingCentre(area.getWidth(), std::min(40, area.getHeight())));
 }
 void Toggle::setTooltip(const juce::String& text) { button_.setTooltip(text); }
@@ -706,7 +625,7 @@ void drawCard(juce::Graphics& g, juce::Rectangle<int> area, const juce::String& 
     g.fillEllipse(r.getX() + 15, r.getY() + 21, 7, 7);
     g.setColour(theme::kText);
     g.setFont(juce::FontOptions(18.0f, juce::Font::bold));
-    g.drawText(title, area.getX() + 33, area.getY() + 5, area.getWidth() - 160, 38,
+    g.drawText(title, area.getX() + 33, area.getY() + 5, area.getWidth() - 48, 38,
                juce::Justification::centredLeft);
 }
 

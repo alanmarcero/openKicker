@@ -74,10 +74,6 @@ void checkInteractiveTargets(juce::Component& component) {
             CHECK(juce::GlyphArrangement::getStringWidthInt(face, button->getButtonText()) <= button->getWidth() - 8);
             CHECK(button->getLookAndFeel().getTextButtonFont(*button, button->getHeight()).getHeight() >= 14.0f);
         }
-        if (dynamic_cast<openedmkick::ui::ParameterControl*>(child) != nullptr) {
-            CHECK(child->getWidth() >= 40);
-            CHECK(child->getHeight() >= 40);
-        }
         checkInteractiveTargets(*child);
     }
 }
@@ -935,7 +931,7 @@ TEST_CASE("Audition remains at sample zero before later MIDI controller events",
     REQUIRE_THAT(buffer.getMagnitude(128, 128), WithinAbs(0.0f, 0.00001f));
 }
 
-TEST_CASE("Parameter and section locks preserve the latest edit through presets", "[routing]") {
+TEST_CASE("Parameter locks preserve the latest edit through presets", "[routing]") {
     OpenEdmKickProcessor processor;
     processor.routing().setLocked("body_tone", true);
     setParam(processor, "body_tone", 0.123f);
@@ -944,13 +940,8 @@ TEST_CASE("Parameter and section locks preserve the latest edit through presets"
     setParam(processor, "body_tone", 0.321f);
     processor.setCurrentProgram(2);
     REQUIRE_THAT(processor.currentSynthSettings().bodyTone, WithinAbs(0.321f, 0.0001f));
-    processor.routing().toggleSection({"body_tone", "sub_level"});
-    REQUIRE(processor.routing().isLocked("body_tone"));
-    REQUIRE(processor.routing().isLocked("sub_level"));
-    REQUIRE_FALSE(processor.routing().isLocked("decay_ms"));
-    processor.routing().toggleSection({"body_tone", "sub_level"});
+    processor.routing().setLocked("body_tone", false);
     REQUIRE_FALSE(processor.routing().isLocked("body_tone"));
-    REQUIRE_FALSE(processor.routing().isLocked("sub_level"));
 }
 
 TEST_CASE("Every kick parameter can be assigned any MIDI CC", "[routing]") {
@@ -1182,20 +1173,6 @@ TEST_CASE("Factory filter CC off preserves a host-enabled sync switch", "[routin
     REQUIRE(difference < 0.0001);
 }
 
-TEST_CASE("Native section locks cover their own parameter groups", "[routing][ui]") {
-    juce::ScopedJuceInitialiser_GUI gui;
-    OpenEdmKickProcessor processor;
-    openedmkick::ui::KickSynthPanel panel(processor);
-    auto* dive = dynamic_cast<openedmkick::ui::SectionLock*>(panel.findChildWithID("section_lock_dive"));
-    REQUIRE(dive != nullptr);
-    REQUIRE(dive->parameterIds() == juce::StringArray{"sweep_octaves", "sweep_ms", "sweep_shape", "snap_octaves", "snap_ms"});
-    dive->onClick();
-    REQUIRE(processor.routing().isLocked("sweep_ms"));
-    REQUIRE_FALSE(processor.routing().isLocked("body_tone"));
-    dive->onClick();
-    REQUIRE_FALSE(processor.routing().isLocked("sweep_ms"));
-}
-
 TEST_CASE("Routing restores legacy defaults and maps boolean/shared controllers", "[routing]") {
     OpenEdmKickProcessor processor;
     processor.routing().assignCc("amp_enabled", 35);
@@ -1396,8 +1373,7 @@ TEST_CASE("Every slider, combo box, and button has a screen-reader title", "[plu
         for (auto* child : root.getChildren()) {
             if (dynamic_cast<juce::Slider*>(child) != nullptr
                 || dynamic_cast<juce::ComboBox*>(child) != nullptr
-                || dynamic_cast<juce::Button*>(child) != nullptr
-                || dynamic_cast<openedmkick::ui::ParameterControl*>(child) != nullptr) {
+                || dynamic_cast<juce::Button*>(child) != nullptr) {
                 INFO(child->getComponentID() << " / " << child->getName());
                 CHECK(child->getTitle().isNotEmpty());
                 ++checked;
@@ -1583,27 +1559,6 @@ TEST_CASE("Choice text fits at supported editor widths", "[plugin][ui][layout]")
     }
 }
 
-TEST_CASE("Section lock MIDI assignments survive reopening with no editor", "[plugin][midi][ui]") {
-    juce::ScopedJuceInitialiser_GUI gui;
-    OpenEdmKickProcessor source;
-    std::unique_ptr<juce::AudioProcessorEditor> editor(source.createEditor());
-    source.routing().assignActionCc("section_lock_body", 44);
-    juce::MemoryBlock state;
-    source.getStateInformation(state);
-    editor.reset();
-    OpenEdmKickProcessor restored;
-    restored.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
-    REQUIRE(restored.routing().actionAssignment("section_lock_body") == 44);
-    restored.prepareToPlay(48000, 128);
-    juce::AudioBuffer<float> audio(2, 128);
-    juce::MidiBuffer midi;
-    midi.addEvent(juce::MidiMessage::controllerEvent(1, 44, 127), 0);
-    restored.processBlock(audio, midi);
-    restored.dispatchMidiActions();
-    REQUIRE(restored.routing().isLocked("body_model"));
-    REQUIRE(restored.routing().isLocked("body_model_extra"));
-}
-
 TEST_CASE("Right click does not press a MIDI action button", "[plugin][midi][ui]") {
     juce::ScopedJuceInitialiser_GUI gui;
     suite::MidiActionButton button("Action");
@@ -1643,7 +1598,7 @@ TEST_CASE("Every action button has a MIDI assignment", "[plugin][midi][ui]") {
         dynamic_cast<juce::Button*>(findId(native, page))->onClick();
         visit(visit, native);
     }
-    CHECK(count >= 35);
+    CHECK(count >= 30);
 }
 
 TEST_CASE("MIDI action processing allocates nothing and controls an open editor", "[plugin][midi][ui][realtime]") {
@@ -1715,10 +1670,8 @@ TEST_CASE("MIDI playback toggles remain clearly sized in compact and advanced vi
         CHECK(monoButton->getHeight() >= 40);
         CHECK(ampButton->getWidth() >= 100);
         CHECK(monoButton->getWidth() >= 100);
-        CHECK(ampRouting->getWidth() >= 40);
-        CHECK(monoRouting->getWidth() >= 40);
-        CHECK_FALSE(ampButton->getBoundsInParent().intersects(ampRouting->getBoundsInParent()));
-        CHECK_FALSE(monoButton->getBoundsInParent().intersects(monoRouting->getBoundsInParent()));
+        CHECK(ampRouting->isVisible());
+        CHECK(monoRouting->isVisible());
     };
 
     checkToggles();

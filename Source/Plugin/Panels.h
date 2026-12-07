@@ -93,7 +93,6 @@ private:
     Knob ceiling_;
     Toggle limiter_;
     PeakMeter meter_;
-    std::vector<std::unique_ptr<SectionLock>> sectionLocks_;
     KickWaveformView waveform_;
     OpenEdmKickProcessor& processor_;
 };
@@ -114,7 +113,6 @@ private:
     bool advancedMode_ = false;
     Toggle reverseEnabled_, highPassMidi_, lowPassMidi_;
     Knob midiVolume_, midiExpression_, midiBrightness_;
-    std::vector<std::unique_ptr<SectionLock>> sectionLocks_;
     Choice reverseMode_;
     Knob reverseMix_;
     Toggle clockSync_;
