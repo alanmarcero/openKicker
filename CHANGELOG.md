@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.12.3
+
+- Standardizes the plugin product name, UI header, temporary hit WAV exports, CI packaging, and release scripts to `openKicker`.
+- Refreshes the README and updates the preview screenshot wordmark to `openKicker`.
+
 ## v3.12.2
 
 - Unifies parameter locking across all parameters under a single Right/Alt-click `Lock Param` menu item (checked when enabled) and removes separate lock icons and section locks.
