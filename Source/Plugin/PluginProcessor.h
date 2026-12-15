@@ -3,8 +3,11 @@
 #include "KickEngine.h"
 #include "ParameterRouting.h"
 #include "suite/AbCompare.h"
+#include "suite/ExtendedSettings.h"
 #include "suite/LastSessionState.h"
 #include "suite/ParameterUndo.h"
+#include "suite/PatchBankManager.h"
+#include "suite/StandaloneAudioBridge.h"
 #include <array>
 #include <atomic>
 #include <memory>
@@ -76,6 +79,34 @@ public:
     ParameterRouting& routing() noexcept { return routing_; }
     void dispatchMidiActions();
 
+    // Extended commercial workflow settings, zero-latency PDC, MIDI panic & Patch Library
+    const suite::ExtendedSettings& extendedSettings() const noexcept { return extendedSettings_; }
+    void applyExtendedSettings(const suite::ExtendedSettings& s);
+    void setZeroLatencyMode(bool enabled);
+    [[nodiscard]] bool isZeroLatencyMode() const noexcept { return zeroLatencyMode_.load(std::memory_order_acquire); }
+    [[nodiscard]] int desiredLatencySamples() const noexcept {
+        return isZeroLatencyMode() ? 0 : openedmkick::core::KickEngine::kLatencySamples;
+    }
+    void triggerPanic() noexcept { panicPending_.store(true, std::memory_order_release); }
+    [[nodiscard]] float currentPitchBendSemitones() const noexcept { return livePitchBendSemitones_.load(std::memory_order_relaxed); }
+    suite::PatchBankManager& patchManager() noexcept { return patchManager_; }
+    const suite::MtsEspClient& mtsClient() const noexcept { return mtsClient_; }
+    bool loadPatchRecord(const suite::PatchRecord& rec);
+    bool saveCurrentPatchToUserBank(const juce::String& name, const juce::String& bankId = {});
+    bool createUserPatchBank(const juce::String& name);
+    bool renameUserPatchBank(const juce::String& bankId, const juce::String& newName);
+    bool duplicateUserPatchBank(const juce::String& bankId);
+    bool deleteUserPatchBank(const juce::String& bankId);
+    bool importPatchFile(const juce::File& file);
+    bool exportPatchPackZip(const juce::File& destZip);
+    void initDefaultPatch();
+    void revertToSavedPatch();
+    void mutateCurrentPatch(float amount);
+    void copyPatchToClipboard();
+    bool pastePatchFromClipboard();
+    void syncLatencyIfNeeded();
+    void refreshPatchBanks();
+
     std::atomic<float> displayPeak{ 0.0f };
     std::atomic<float> displayAutoPhase{ 0.0f };
     std::atomic<float> displayBeatPhase{ 0.0f };
@@ -88,7 +119,9 @@ public:
     std::atomic<uint32_t> displayTriggerCount{ 0 };
 
 private:
-    void timerCallback() override { dispatchMidiActions(); }
+    void timerCallback() override;
+    void syncRtSettingsFromExtended() noexcept;
+    void populateFactoryPatchBank();
     openedmkick::core::EngineSettings currentEngineSettings() const noexcept;
     void syncSequencerPresets(
         const std::array<openedmkick::core::AutoSlotSettings, openedmkick::core::kNumAutoSlots>& slots);
@@ -260,6 +293,28 @@ private:
     double preparedRate_ = 48000.0;
     std::vector<openedmkick::core::MidiInputEvent> midiEventScratch_;
     int currentProgram_ = 0;
+    suite::ExtendedSettings extendedSettings_;
+    suite::MtsEspClient mtsClient_;
+    suite::TuningTable tuningTable_;
+    suite::PatchBankManager patchManager_;
+    std::atomic<bool> zeroLatencyMode_{ false };
+    std::atomic<bool> latencyUpdatePending_{ false };
+    int reportedLatency_ = openedmkick::core::KickEngine::kLatencySamples;
+    std::atomic<bool> panicPending_{ false };
+    std::atomic<int> rtMidiChannel_{ 0 };
+    std::atomic<bool> rtIgnoreProgramChange_{ false };
+    std::atomic<float> rtVelocityCurve_{ 0.0f };
+    std::atomic<int> rtPitchBendRange_{ 2 };
+    std::atomic<bool> rtSustainInverted_{ false };
+    std::atomic<float> rtMasterTuneCents_{ 0.0f };
+    std::atomic<int> rtScaleRoot_{ 0 };
+    std::atomic<int> rtScaleType_{ 0 };
+    std::atomic<float> livePitchBendSemitones_{ 0.0f };
+    int midiBankMsb_ = 0;
+    int midiBankLsb_ = 0;
+    std::atomic<int> pendingMidiProgram_{ -1 };
+    juce::MemoryBlock patchClipboard_;
+    juce::File userBanksRoot_;
     suite::LastSessionState lastSession_{ *this, "openEDMKick" };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(OpenEdmKickProcessor)

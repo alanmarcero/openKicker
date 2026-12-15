@@ -42,6 +42,7 @@ jobs:
         run: |
           codesign --force --deep --sign - "$ARTEFACTS/VST3/openKicker.vst3"
           codesign --force --deep --sign - "$ARTEFACTS/AU/openKicker.component"
+          if [ -d "$ARTEFACTS/CLAP/openKicker.clap" ]; then codesign --force --deep --sign - "$ARTEFACTS/CLAP/openKicker.clap"; fi
           codesign --force --deep --sign - "$ARTEFACTS/Standalone/openKicker.app"
 
       - name: Validate with pluginval
@@ -56,6 +57,7 @@ jobs:
           mkdir -p dist
           ditto "$ARTEFACTS/VST3/openKicker.vst3" "dist/openKicker.vst3"
           ditto "$ARTEFACTS/AU/openKicker.component" "dist/openKicker.component"
+          if [ -d "$ARTEFACTS/CLAP/openKicker.clap" ]; then ditto "$ARTEFACTS/CLAP/openKicker.clap" "dist/openKicker.clap"; fi
           ditto "$ARTEFACTS/LV2/openKicker.lv2" "dist/openKicker.lv2"
           ditto "$ARTEFACTS/Standalone/openKicker.app" "dist/openKicker.app"
           python3 scripts/package_notices.py dist
@@ -103,6 +105,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Path dist | Out-Null
           Copy-Item -Recurse "$env:ARTEFACTS/VST3/openKicker.vst3" dist/
+          if (Test-Path "$env:ARTEFACTS/CLAP/openKicker.clap") { Copy-Item -Recurse "$env:ARTEFACTS/CLAP/openKicker.clap" dist/ }
           Copy-Item -Recurse "$env:ARTEFACTS/LV2/openKicker.lv2" dist/
           Copy-Item "$env:ARTEFACTS/Standalone/openKicker.exe" dist/
           python scripts/package_notices.py dist
@@ -151,6 +154,7 @@ jobs:
         run: |
           mkdir -p dist
           cp -r "$ARTEFACTS/VST3/openKicker.vst3" "$ARTEFACTS/LV2/openKicker.lv2" dist/
+          if [ -e "$ARTEFACTS/CLAP/openKicker.clap" ]; then cp -r "$ARTEFACTS/CLAP/openKicker.clap" dist/; fi
           cp "$ARTEFACTS/Standalone/openKicker" dist/
           python3 scripts/package_notices.py dist
           (cd dist && zip -qr ../openKicker-Linux.zip .)

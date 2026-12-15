@@ -16,7 +16,8 @@ ParameterRouting::ParameterRouting(juce::AudioProcessorValueTreeState& state) : 
              {"copyAtoB", "Copy A to B"}, {"copyBtoA", "Copy B to A"}, {"dragHit", "Export hit"},
              {"presets", "Preset browser"}, {"page_kick", "Kick page"}, {"page_fx", "Effects page"},
              {"viewToggle", "Advanced controls"}, {"presetSave", "Save preset"}, {"presetRename", "Rename preset"},
-             {"presetDelete", "Delete preset"} }))
+             {"presetDelete", "Delete preset"}, {"presetFavsOnly", "Favorites only"},
+             {"panic", "MIDI panic"}, {"library", "Patch library"}, {"settings", "Extended settings"} }))
         addAction(action.first, action.second);
     for (auto* parameter : state.processor.getParameters()) {
         auto* ranged = dynamic_cast<juce::RangedAudioParameter*>(parameter);

@@ -299,3 +299,193 @@ TEST_CASE("Editor exposes undo, compare, drag, and preset search", "[suite][ui]"
     REQUIRE_FALSE(saved.existsAsFile());
     directory.deleteRecursively();
 }
+
+TEST_CASE("Zero-latency limiter switches PDC between 0 and 64 samples and clamps peaks", "[suite][latency][pdc]") {
+    OpenEdmKickProcessor processor;
+    REQUIRE(processor.getLatencySamples() == 64);
+    REQUIRE_FALSE(processor.isZeroLatencyMode());
+
+    processor.setZeroLatencyMode(true);
+    REQUIRE(processor.isZeroLatencyMode());
+    REQUIRE(processor.getLatencySamples() == 0);
+
+    processor.prepareToPlay(48000.0, 512);
+    REQUIRE(processor.getLatencySamples() == 0);
+    setParam(processor, "output_gain", 12.0f);
+    setParam(processor, "limiter_enabled", 1.0f);
+    juce::AudioBuffer<float> audio(2, 512);
+    juce::MidiBuffer midi;
+    midi.addEvent(juce::MidiMessage::noteOn(1, 36, 1.0f), 0);
+    processor.processBlock(audio, midi);
+    // Zero-latency mode produces immediate attack within the first 16 samples (not delayed by 64 samples).
+    REQUIRE(audio.getMagnitude(0, 0, 16) > 0.05f);
+    REQUIRE(audio.getMagnitude(0, 0, 512) <= juce::Decibels::decibelsToGain(-0.3f) + 1.0e-3f);
+
+    // Persists through DAW state round-trip
+    juce::MemoryBlock state;
+    processor.getStateInformation(state);
+    OpenEdmKickProcessor restored;
+    restored.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+    REQUIRE(restored.isZeroLatencyMode());
+    REQUIRE(restored.getLatencySamples() == 0);
+
+    restored.setZeroLatencyMode(false);
+    REQUIRE(restored.getLatencySamples() == 64);
+}
+
+TEST_CASE("MIDI completeness: Pitch Bend, CC 120/121/123, Sustain, Channel filter, and PC Ignore", "[suite][midi]") {
+    OpenEdmKickProcessor processor;
+    processor.prepareToPlay(48000.0, 512);
+    processor.setZeroLatencyMode(true);
+    setParam(processor, "limiter_enabled", 0.0f);
+
+    // Pitch bend + CC 121 reset
+    juce::AudioBuffer<float> audio(2, 512);
+    juce::MidiBuffer midi;
+    midi.addEvent(juce::MidiMessage::pitchWheel(1, 16383), 0);
+    processor.processBlock(audio, midi);
+    REQUIRE(processor.currentPitchBendSemitones() > 1.5f);
+
+    midi.clear();
+    midi.addEvent(juce::MidiMessage::controllerEvent(1, 121, 0), 0);
+    processor.processBlock(audio, midi);
+    REQUIRE_THAT(processor.currentPitchBendSemitones(), WithinAbs(0.0f, 0.001f));
+
+    // Sustain pedal holds note in amp_enabled mode; CC 123 releases
+    setParam(processor, "amp_enabled", 1.0f);
+    setParam(processor, "amp_release_ms", 5.0f);
+    midi.clear();
+    midi.addEvent(juce::MidiMessage::controllerEvent(1, 64, 127), 0);
+    midi.addEvent(juce::MidiMessage::noteOn(1, 40, 1.0f), 0);
+    midi.addEvent(juce::MidiMessage::noteOff(1, 40), 64);
+    processor.processBlock(audio, midi);
+    midi.clear();
+    processor.processBlock(audio, midi);
+    REQUIRE(energy(audio) > 1.0f); // still sustained
+
+    // CC 123 All Notes Off stops sustained voice cleanly (letting filter/FX tail decay naturally)
+    midi.addEvent(juce::MidiMessage::controllerEvent(1, 123, 0), 0);
+    processor.processBlock(audio, midi);
+    midi.clear();
+    for (int b = 0; b < 6; ++b) processor.processBlock(audio, midi);
+    REQUIRE_THAT(energy(audio), WithinAbs(0.0f, 0.05f));
+
+    // CC 120 All Sound Off silences immediately
+    midi.clear();
+    midi.addEvent(juce::MidiMessage::noteOn(1, 40, 1.0f), 0);
+    midi.addEvent(juce::MidiMessage::controllerEvent(1, 120, 0), 128);
+    processor.processBlock(audio, midi);
+    REQUIRE_THAT(audio.getMagnitude(0, 200, 300), WithinAbs(0.0f, 1.0e-5f));
+
+    // Program Change + Ignore Program Change
+    processor.setCurrentProgram(0);
+    midi.clear();
+    midi.addEvent(juce::MidiMessage::programChange(1, 7), 0);
+    processor.processBlock(audio, midi);
+    processor.dispatchMidiActions();
+    REQUIRE(processor.getCurrentProgram() == 7);
+
+    auto ext = processor.extendedSettings();
+    ext.rt.ignoreProgramChange = true;
+    ext.rt.midiChannelFilter = 3;
+    processor.applyExtendedSettings(ext);
+    midi.clear();
+    midi.addEvent(juce::MidiMessage::programChange(3, 12), 0);
+    processor.processBlock(audio, midi);
+    processor.dispatchMidiActions();
+    REQUIRE(processor.getCurrentProgram() == 7); // ignored
+
+    // Channel filter blocks non-matching channel notes
+    setParam(processor, "amp_enabled", 0.0f);
+    midi.clear();
+    midi.addEvent(juce::MidiMessage::noteOn(1, 36, 1.0f), 0);
+    processor.processBlock(audio, midi);
+    REQUIRE_THAT(energy(audio), WithinAbs(0.0f, 1.0e-5f));
+}
+
+TEST_CASE("Patch library supports favorites-only filter, playlists, bank reorder, hash dedup, and zip/fxp export", "[suite][library]") {
+    auto tmpDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                      .getChildFile("openkicker-lib-test-" + juce::String(juce::Time::currentTimeMillis()));
+    tmpDir.deleteRecursively();
+    tmpDir.createDirectory();
+
+    // PresetLibrary favorites-only filter
+    suite::PresetLibrary quickLib("openEDMKick", { "Uplifting / First Light", "Rolling / Pocket" });
+    quickLib.setDirectory(tmpDir);
+    REQUIRE(quickLib.setFavorite("Rolling / Pocket", true));
+    const auto favOnly = quickLib.list({}, true);
+    REQUIRE(favOnly.size() == 1);
+    REQUIRE(favOnly.front().name == "Rolling / Pocket");
+
+    // Commercial PatchBankManager features
+    OpenEdmKickProcessor processor;
+    auto& pm = processor.patchManager();
+    pm.setDatabaseFile(tmpDir.getChildFile("patch-db.json"));
+    REQUIRE(pm.banks().size() >= 2);
+    const auto firstBankId = pm.banks()[0].id;
+    const auto secondBankId = pm.banks()[1].id;
+    REQUIRE(pm.moveBank(1, 0));
+    REQUIRE(pm.banks()[0].id == secondBankId);
+    REQUIRE(pm.banks()[1].id == firstBankId);
+
+    const auto uri = pm.banks()[1].patches.front().uri;
+    pm.toggleFavorite(uri);
+    REQUIRE(pm.isFavorite(uri));
+    const auto plId = pm.createPlaylist("Live Set");
+    REQUIRE(plId.isNotEmpty());
+    REQUIRE(pm.addToPlaylist(plId, uri, 5));
+    REQUIRE(pm.resolvePlaylistProgramChange(plId, 5) == uri);
+
+    suite::PatchQueryFilter favFilter;
+    favFilter.favoritesOnly = true;
+    const auto matchedFavs = pm.query(favFilter);
+    REQUIRE(matchedFavs.size() == 1);
+    REQUIRE(matchedFavs.front().uri == uri);
+
+    // FXP & ZIP pack export/import
+    const auto fxpFile = tmpDir.getChildFile("test.fxp");
+    REQUIRE(suite::PatchBankManager::writeFxpChunk(fxpFile, 0x4F65646Bu, "Club Sub", processor.captureSoundState()));
+    juce::MemoryBlock chunk;
+    juce::String fxpName;
+    REQUIRE(suite::PatchBankManager::readFxpChunk(fxpFile, fxpName, chunk));
+    REQUIRE(fxpName == "Club Sub");
+    REQUIRE(chunk.getSize() > 0);
+
+    const auto zipFile = tmpDir.getChildFile("pack.zip");
+    REQUIRE(processor.exportPatchPackZip(zipFile));
+    REQUIRE(zipFile.existsAsFile());
+
+    // Lock-respecting mutate
+    setParam(processor, "decay_ms", 420.0f);
+    processor.routing().setLocked("decay_ms", true);
+    processor.mutateCurrentPatch(0.5f);
+    REQUIRE_THAT(raw(processor, "decay_ms"), WithinAbs(420.0f, 0.1f));
+
+    tmpDir.deleteRecursively();
+}
+
+TEST_CASE("Editor toolbar exposes Panic, Library, Setup overlays and HoverInfoBar", "[suite][ui][commercial]") {
+    juce::ScopedJuceInitialiser_GUI gui;
+    OpenEdmKickProcessor processor;
+    std::unique_ptr<juce::AudioProcessorEditor> editor(processor.createEditor());
+    auto* kickEd = dynamic_cast<OpenEdmKickEditor*>(editor.get());
+    REQUIRE(kickEd != nullptr);
+    REQUIRE(findId(*editor, "panic") != nullptr);
+    REQUIRE(findId(*editor, "library") != nullptr);
+    REQUIRE(findId(*editor, "settings") != nullptr);
+    REQUIRE(findId(*editor, "hoverInfoBar") != nullptr);
+
+    kickEd->togglePatchLibrary();
+    auto* lib = findId(*editor, "patchLibraryOverlay");
+    REQUIRE(lib != nullptr);
+    REQUIRE(lib->isVisible());
+    REQUIRE(editor->keyPressed(juce::KeyPress(juce::KeyPress::escapeKey)));
+    REQUIRE_FALSE(lib->isVisible());
+
+    kickEd->toggleExtendedSettings();
+    auto* dlg = findId(*editor, "extendedSettingsOverlay");
+    REQUIRE(dlg != nullptr);
+    REQUIRE(dlg->isVisible());
+    REQUIRE(editor->keyPressed(juce::KeyPress(juce::KeyPress::escapeKey)));
+    REQUIRE_FALSE(dlg->isVisible());
+}

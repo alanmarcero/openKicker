@@ -34,6 +34,9 @@ struct SuiteActions {
     std::function<int()> activeSlot;
     std::function<juce::File()> renderHit;
     std::function<void()> togglePresets;
+    std::function<void()> panic;
+    std::function<void()> toggleLibrary;
+    std::function<void()> toggleSettings;
 };
 
 class SuiteBar : public juce::Component {
@@ -53,6 +56,9 @@ private:
     MidiActionButton copyBtoA_{ "B to A" };
     DragExportButton drag_{ "Drag hit" };
     MidiActionButton presets_{ "Presets" };
+    MidiActionButton library_{ "Library" };
+    MidiActionButton panic_{ "Panic" };
+    MidiActionButton settings_{ "Setup" };
 };
 
 class PresetBrowser : public juce::Component, private juce::ListBoxModel, private juce::Timer {
@@ -91,9 +97,11 @@ private:
     juce::TextEditor search_;
     juce::TextEditor name_;
     juce::ListBox list_{ "presetList", this };
+    MidiActionButton favsOnly_{ "Favs" };
     MidiActionButton save_{ "Save" };
     MidiActionButton rename_{ "Rename" };
     MidiActionButton remove_{ "Delete" };
+    bool favoritesOnly_ = false;
     juce::Label status_{ {}, {} };
     juce::TextButton* armed_ = nullptr;
     int selected_ = -1;
