@@ -38,12 +38,12 @@ if(OEK_BUILD_PLUGIN)
     juce_add_plugin(OpenEDMKick
         VERSION "${PROJECT_VERSION}"
         COMPANY_NAME "Alan Marcero"
-        BUNDLE_ID "com.alanmarcero.openedmkick"
-        PRODUCT_NAME "openEDMKick"
+        BUNDLE_ID "com.alanmarcero.openkicker"
+        PRODUCT_NAME "openKicker"
         PLUGIN_MANUFACTURER_CODE Amrc
         PLUGIN_CODE Oedk
         FORMATS VST3 AU LV2 Standalone
-        LV2URI "https://github.com/alanmarcero/openEDMKick"
+        LV2URI "https://github.com/alanmarcero/openKicker"
         VST3_CATEGORIES Instrument Drum Synth
         AU_MAIN_TYPE kAudioUnitType_MusicDevice
         IS_SYNTH TRUE

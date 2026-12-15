@@ -2,15 +2,15 @@
 #
 # release.sh — publish built plugin archives and preview screenshot to the PUBLIC releases repo.
 #
-# Daily development and CI builds live in this private source repo (alanmarcero/openEDMKick).
+# Daily development and CI builds live in this private source repo (alanmarcero/openKicker).
 # Only built packages, checksums, release notes, and preview screenshots are published to the
-# public releases repo (alanmarcero/openEDMKick-releases).
+# public releases repo (alanmarcero/openKicker-releases).
 #
 # Usage: ./release.sh [vX.Y.Z]
 
 set -euo pipefail
 
-REPO="openEDMKick"
+REPO="openKicker"
 SOURCE_REPO="alanmarcero/${REPO}"
 RELEASE_REPO="alanmarcero/${REPO}-releases"
 PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
