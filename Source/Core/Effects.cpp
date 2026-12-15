@@ -487,6 +487,37 @@ void PeakLimiter::process(float* const* channels, int numChannels, int numSample
     });
 }
 
+void PeakLimiter::processZeroLatency(float* const* channels, int numChannels, int numSamples, float ceiling) noexcept {
+    const float limit = std::clamp(finiteOr(ceiling, 1.0f), 0.05f, 1.0f);
+    const int count = std::clamp(numChannels, 0, kMaxChannels);
+    std::ranges::for_each(std::views::iota(0, numSamples), [&](int sample) {
+        float incomingPeak = 0.0f;
+        std::ranges::for_each(std::views::iota(0, count), [&](int ch) {
+            incomingPeak = std::max(incomingPeak, std::abs(finiteOr(channels[ch][sample])));
+        });
+
+        const float power = incomingPeak * incomingPeak;
+        peakEnv_ = std::max(power, peakEnv_ * peakEnvCoeff_);
+        rmsEnv_ = power + rmsEnvCoeff_ * (rmsEnv_ - power);
+
+        const float targetGain = incomingPeak > limit ? (limit / incomingPeak) : 1.0f;
+        if (targetGain < gain_) {
+            gain_ = targetGain;
+        } else {
+            const float crest = std::sqrt(peakEnv_ / std::max(rmsEnv_, 1.0e-7f));
+            const float transientBlend = std::clamp((crest - 1.8f) / 3.2f, 0.0f, 1.0f);
+            const float relCoeff = std::lerp(slowReleaseCoeff_, fastReleaseCoeff_, transientBlend);
+            gain_ = targetGain + relCoeff * (gain_ - targetGain);
+        }
+        gain_ = std::clamp(gain_, 0.0f, 1.0f);
+
+        std::ranges::for_each(std::views::iota(0, count), [&](int ch) {
+            const float limited = finiteOr(channels[ch][sample]) * gain_;
+            channels[ch][sample] = std::clamp(limited, -limit, limit);
+        });
+    });
+}
+
 void DistortionShaper::reset() noexcept { toneState_ = 0.0f; }
 
 float DistortionShaper::processSample(float input, DistortionType type, float drive, float tone, double sampleRate) noexcept {

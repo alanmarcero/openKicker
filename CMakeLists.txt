@@ -14,6 +14,7 @@ option(OEK_BUILD_PLUGIN "Build the plugin" ON)
 option(OEK_BUILD_TESTS "Build the unit tests" ON)
 
 include(FetchContent)
+include(${CMAKE_CURRENT_LIST_DIR}/cmake/OpenAMSuite.cmake)
 
 add_library(openedmkick_core STATIC
     Source/Core/KickDsp.cpp
@@ -50,7 +51,7 @@ if(OEK_BUILD_PLUGIN)
         NEEDS_MIDI_INPUT TRUE
         NEEDS_MIDI_OUTPUT FALSE
         IS_MIDI_EFFECT FALSE
-        EDITOR_WANTS_KEYBOARD_FOCUS TRUE
+        EDITOR_WANTS_KEYBOARD_FOCUS FALSE
         COPY_PLUGIN_AFTER_BUILD FALSE)
 
     target_sources(OpenEDMKick PRIVATE
@@ -89,6 +90,11 @@ if(OEK_BUILD_PLUGIN)
             juce::juce_recommended_config_flags
             juce::juce_recommended_lto_flags
             juce::juce_recommended_warning_flags)
+
+    openam_configure_audio_drivers(OpenEDMKick)
+    openam_attach_low_latency_standalone(OpenEDMKick "${CMAKE_CURRENT_SOURCE_DIR}/Source/suite/LowLatencyStandaloneApp.cpp")
+    openam_add_clap_target(OpenEDMKick "com.alanmarcero.openkicker" instrument drum synthesizer)
+    openam_sign_macos_bundles(OpenEDMKick)
 endif()
 
 if(OEK_BUILD_TESTS)

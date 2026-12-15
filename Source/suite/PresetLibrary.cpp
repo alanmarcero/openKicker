@@ -50,7 +50,7 @@ bool PresetLibrary::writeFavorites(const std::vector<juce::String>& names) const
     return directory_.getChildFile("favorites.txt").replaceWithText(text);
 }
 
-std::vector<PresetEntry> PresetLibrary::list(const juce::String& query) const {
+std::vector<PresetEntry> PresetLibrary::list(const juce::String& query, bool favoritesOnly) const {
     const auto favorites = readFavorites();
     const auto starred = [&](const juce::String& name) {
         return std::find(favorites.begin(), favorites.end(), name) != favorites.end();
@@ -58,15 +58,19 @@ std::vector<PresetEntry> PresetLibrary::list(const juce::String& query) const {
     std::vector<PresetEntry> entries;
     for (size_t index = 0; index < factoryNames_.size(); ++index) {
         const auto& name = factoryNames_[index];
+        const bool fav = starred(name);
+        if (favoritesOnly && !fav) continue;
         if (query.isNotEmpty() && !name.containsIgnoreCase(query)) continue;
-        entries.push_back({ name, true, starred(name), static_cast<int>(index), {} });
+        entries.push_back({ name, true, fav, static_cast<int>(index), {} });
     }
     std::vector<PresetEntry> user;
     if (directory_.isDirectory()) {
         for (const auto& file : directory_.findChildFiles(juce::File::findFiles, false, "*.oekpreset")) {
             const auto name = file.getFileNameWithoutExtension();
+            const bool fav = starred(name);
+            if (favoritesOnly && !fav) continue;
             if (query.isNotEmpty() && !name.containsIgnoreCase(query)) continue;
-            user.push_back({ name, false, starred(name), -1, file });
+            user.push_back({ name, false, fav, -1, file });
         }
     }
     std::sort(user.begin(), user.end(), [](const PresetEntry& left, const PresetEntry& right) {

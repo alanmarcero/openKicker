@@ -61,7 +61,7 @@ OpenEdmKickEditor::OpenEdmKickEditor(OpenEdmKickProcessor& processorToEdit)
       tooltipWindow_(this, 650) {
     kickArtwork_ = juce::Drawable::createFromImageData(BinaryData::kickdrum_svg, BinaryData::kickdrum_svgSize);
     setLookAndFeel(&lookAndFeel_);
-    setWantsKeyboardFocus(true);
+    setWantsKeyboardFocus(processor_.extendedSettings().qwertyCaptureEnabled);
     setResizable(true, true);
     setResizeLimits(900, 570, 1600, 1280);
     workspace_.setScrollBarsShown(true, false);
@@ -137,10 +137,15 @@ OpenEdmKickEditor::OpenEdmKickEditor(OpenEdmKickProcessor& processorToEdit)
         [this] { return processor_.abSlot(); },
         [this] { return processor_.renderHitToTemporaryWav(); },
         [this] {
+            if (patchBrowser_ != nullptr) patchBrowser_->setVisible(false);
+            if (settingsDialog_ != nullptr) settingsDialog_->setVisible(false);
             presetBrowser_.setVisible(!presetBrowser_.isVisible());
             if (presetBrowser_.isVisible()) presetBrowser_.toFront(false);
             resized();
-        }
+        },
+        [this] { processor_.triggerPanic(); },
+        [this] { togglePatchLibrary(); },
+        [this] { toggleExtendedSettings(); }
     });
     presetBrowser_.captureState = [this] { return processor_.captureSoundState(); };
     presetBrowser_.loadFactory = [this](int index) {
@@ -156,6 +161,19 @@ OpenEdmKickEditor::OpenEdmKickEditor(OpenEdmKickProcessor& processorToEdit)
         syncPresetBox();
     };
     addAndMakeVisible(suiteBar_);
+    suite::ToolbarTheme barTheme;
+    barTheme.bg = theme::kSteel;
+    barTheme.surface = theme::kInk;
+    barTheme.border = theme::kEdge;
+    barTheme.ink = theme::kText;
+    barTheme.muted = theme::kTextDim;
+    barTheme.accent = theme::kViolet;
+    barTheme.ok = theme::kMint;
+    barTheme.warn = theme::kCoral;
+    hoverInfoBar_.setTheme(barTheme);
+    hoverInfoBar_.setComponentID("hoverInfoBar");
+    hoverInfoBar_.setVisible(processor_.extendedSettings().hoverBarEnabled);
+    addAndMakeVisible(hoverInfoBar_);
     addChildComponent(presetBrowser_);
     synthPanel_.addMouseListener(this, false);
     effectsPanel_.addMouseListener(this, false);
@@ -211,10 +229,156 @@ void OpenEdmKickEditor::mouseDown(const juce::MouseEvent& event) {
 }
 
 void OpenEdmKickEditor::timerCallback() {
+    processor_.dispatchMidiActions();
+    processor_.syncLatencyIfNeeded();
     syncPresetBox();
     suiteBar_.refresh();
+    updateHoverInfo();
     if (std::abs(processor_.displayBeatPhase.load(std::memory_order_relaxed) - lastDrawnBeat_) > 0.0001f)
         repaint(12, 6, 58, 60);
+}
+
+void OpenEdmKickEditor::updateHoverInfo() {
+    if (!hoverInfoBar_.isVisible()) return;
+    auto* under = juce::Desktop::getInstance().getMainMouseSource().getComponentUnderMouse();
+    if (under == nullptr || !isParentOf(under)) {
+        hoverInfoBar_.clearInfo();
+        return;
+    }
+    for (auto* c = under; c != nullptr && c != this; c = c->getParentComponent()) {
+        const auto id = c->getComponentID();
+        if (auto* param = processor_.parameters.getParameter(id)) {
+            const float val = processor_.routing().displayValue(id);
+            const auto formatted = param->getText(param->convertTo0to1(val), 48);
+            const int cc = processor_.routing().assignment(id);
+            const bool locked = processor_.routing().isLocked(id);
+            juce::String tip;
+            if (auto* tc = dynamic_cast<juce::SettableTooltipClient*>(c)) tip = tc->getTooltip();
+            hoverInfoBar_.setInfo(param->getName(64), formatted, cc, locked, false, tip);
+            return;
+        }
+        if (auto* tc = dynamic_cast<juce::SettableTooltipClient*>(c); tc != nullptr && tc->getTooltip().isNotEmpty()) {
+            const auto title = c->getTitle().isNotEmpty() ? c->getTitle() : c->getName();
+            hoverInfoBar_.setInfo(title, {}, -1, false, false, tc->getTooltip());
+            return;
+        }
+    }
+    hoverInfoBar_.clearInfo();
+}
+
+bool OpenEdmKickEditor::isInterestedInFileDrag(const juce::StringArray& files) {
+    for (const auto& path : files) {
+        const auto ext = juce::File(path).getFileExtension().toLowerCase();
+        if (ext == ".oekpreset" || ext == ".fxp" || ext == ".zip") return true;
+    }
+    return false;
+}
+
+void OpenEdmKickEditor::filesDropped(const juce::StringArray& files, int, int) {
+    for (const auto& path : files) {
+        if (processor_.importPatchFile(juce::File(path))) {
+            syncPresetBox();
+            if (patchBrowser_ != nullptr) patchBrowser_->reload();
+        }
+    }
+}
+
+void OpenEdmKickEditor::togglePatchLibrary() {
+    presetBrowser_.setVisible(false);
+    if (settingsDialog_ != nullptr) settingsDialog_->setVisible(false);
+    if (patchBrowser_ == nullptr) {
+        suite::PatchBrowserComponent::Callbacks cb;
+        cb.onLoadPatch = [this](const suite::PatchRecord& rec) {
+            processor_.loadPatchRecord(rec);
+            syncPresetBox();
+        };
+        cb.onAutoAudition = [this] { processor_.triggerAudition(); };
+        cb.onSavePatch = [this](const juce::String& name, const juce::String&) {
+            processor_.saveCurrentPatchToUserBank(name);
+            syncPresetBox();
+            if (patchBrowser_ != nullptr) patchBrowser_->reload();
+        };
+        cb.onSavePatchAs = cb.onSavePatch;
+        cb.onRevertPatch = [this] { processor_.revertToSavedPatch(); syncPresetBox(); };
+        cb.onInitPatch = [this] { processor_.initDefaultPatch(); syncPresetBox(); };
+        cb.onMutatePatch = [this](float amt) { processor_.mutateCurrentPatch(amt); syncPresetBox(); };
+        cb.onCopyPatch = [this] { processor_.copyPatchToClipboard(); };
+        cb.onPastePatch = [this] { processor_.pastePatchFromClipboard(); syncPresetBox(); };
+        cb.onImportFiles = [this] {
+            fileChooser_ = std::make_unique<juce::FileChooser>("Import openKicker Presets / Pack", juce::File(), "*.oekpreset;*.fxp;*.zip");
+            fileChooser_->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles
+                                      | juce::FileBrowserComponent::canSelectMultipleItems,
+                [this](const juce::FileChooser& fc) {
+                    for (const auto& f : fc.getResults()) processor_.importPatchFile(f);
+                    syncPresetBox();
+                    if (patchBrowser_ != nullptr) patchBrowser_->reload();
+                });
+        };
+        cb.onExportZip = [this] {
+            fileChooser_ = std::make_unique<juce::FileChooser>("Export openKicker Patch Pack (.zip)", juce::File(), "*.zip");
+            fileChooser_->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles,
+                [this](const juce::FileChooser& fc) {
+                    const auto dest = fc.getResult();
+                    if (dest != juce::File()) processor_.exportPatchPackZip(dest);
+                });
+        };
+        cb.onCreateUserBank = [this](const juce::String& n) {
+            processor_.createUserPatchBank(n);
+            if (patchBrowser_ != nullptr) patchBrowser_->reload();
+        };
+        cb.onRenameUserBank = [this](const juce::String& id, const juce::String& n) {
+            processor_.renameUserPatchBank(id, n);
+            if (patchBrowser_ != nullptr) patchBrowser_->reload();
+        };
+        cb.onDuplicateUserBank = [this](const juce::String& id) {
+            processor_.duplicateUserPatchBank(id);
+            if (patchBrowser_ != nullptr) patchBrowser_->reload();
+        };
+        cb.onDeleteUserBank = [this](const juce::String& id) {
+            processor_.deleteUserPatchBank(id);
+            if (patchBrowser_ != nullptr) patchBrowser_->reload();
+        };
+        cb.onClose = [this] { resized(); };
+        patchBrowser_ = std::make_unique<suite::PatchBrowserComponent>(processor_.patchManager(), std::move(cb));
+        patchBrowser_->setComponentID("patchLibraryOverlay");
+        addChildComponent(*patchBrowser_);
+    }
+    const bool show = !patchBrowser_->isVisible();
+    if (show) {
+        processor_.refreshPatchBanks();
+        patchBrowser_->reload();
+    }
+    patchBrowser_->setVisible(show);
+    if (show) patchBrowser_->toFront(true);
+    resized();
+}
+
+void OpenEdmKickEditor::toggleExtendedSettings() {
+    presetBrowser_.setVisible(false);
+    if (patchBrowser_ != nullptr) patchBrowser_->setVisible(false);
+    if (settingsDialog_ == nullptr) {
+        suite::HardwareRomInfo hw;
+        hw.isHardwareEmulator = false;
+        suite::ExtendedSettingsDialog::Callbacks cb;
+        cb.onSettingsChanged = [this](const suite::ExtendedSettings& s) {
+            processor_.applyExtendedSettings(s);
+            setWantsKeyboardFocus(s.qwertyCaptureEnabled);
+            hoverInfoBar_.setVisible(s.hoverBarEnabled);
+            resized();
+        };
+        cb.onSaveDefaults = [this] {
+            processor_.extendedSettings().saveDefaults("openEDMKick");
+        };
+        cb.onClose = [this] { resized(); };
+        settingsDialog_ = std::make_unique<suite::ExtendedSettingsDialog>(
+            processor_.extendedSettings(), nullptr, &processor_.mtsClient(), hw, std::move(cb), "openKicker");
+        settingsDialog_->setComponentID("extendedSettingsOverlay");
+        addChildComponent(*settingsDialog_);
+    }
+    const bool show = !settingsDialog_->isVisible();
+    settingsDialog_->setVisible(show);
+    if (show) settingsDialog_->toFront(true);
+    resized();
 }
 
 void OpenEdmKickEditor::syncPresetBox() {
@@ -223,10 +387,15 @@ void OpenEdmKickEditor::syncPresetBox() {
 }
 
 bool OpenEdmKickEditor::keyPressed(const juce::KeyPress& key) {
-    if (key == juce::KeyPress::escapeKey && presetBrowser_.isVisible()) {
-        presetBrowser_.setVisible(false);
-        resized();
-        return true;
+    if (key == juce::KeyPress::escapeKey) {
+        bool closed = false;
+        if (patchBrowser_ != nullptr && patchBrowser_->isVisible()) { patchBrowser_->setVisible(false); closed = true; }
+        if (settingsDialog_ != nullptr && settingsDialog_->isVisible()) { settingsDialog_->setVisible(false); closed = true; }
+        if (presetBrowser_.isVisible()) { presetBrowser_.setVisible(false); closed = true; }
+        if (closed) {
+            resized();
+            return true;
+        }
     }
     const int code = key.getKeyCode();
     if (key.getModifiers().isCommandDown() && (code == 'z' || code == 'Z')) {
@@ -306,13 +475,26 @@ void OpenEdmKickEditor::resized() {
     }
     viewToggleBtn_.setBounds(nav.removeFromRight(164));
     suiteBar_.setBounds(bounds.removeFromTop(48).reduced(0, 4));
-    bounds.removeFromBottom(8);
+    if (hoverInfoBar_.isVisible()) {
+        hoverInfoBar_.setBounds(bounds.removeFromBottom(suite::HoverInfoBar::kBarHeight));
+        bounds.removeFromBottom(4);
+    } else {
+        bounds.removeFromBottom(8);
+    }
     workspace_.setBounds(bounds);
     if (presetBrowser_.isVisible()) {
         auto browser = workspace_.getBounds().removeFromRight(std::min(420, workspace_.getWidth() - 24)).reduced(0, 8);
         browser.setHeight(std::min(460, browser.getHeight()));
         presetBrowser_.setBounds(browser);
         presetBrowser_.toFront(false);
+    }
+    if (patchBrowser_ != nullptr && patchBrowser_->isVisible()) {
+        patchBrowser_->setBounds(getLocalBounds().reduced(20, 48));
+        patchBrowser_->toFront(false);
+    }
+    if (settingsDialog_ != nullptr && settingsDialog_->isVisible()) {
+        settingsDialog_->setBounds(getLocalBounds().reduced(28, 48));
+        settingsDialog_->toFront(false);
     }
     auto* panel = workspace_.getViewedComponent();
     if (panel == nullptr) return;

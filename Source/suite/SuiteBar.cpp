@@ -56,6 +56,9 @@ SuiteBar::SuiteBar() {
     styleTool(copyBtoA_, "copyBtoA", "Copy slot B into slot A.");
     styleTool(drag_, "dragHit", "Drag the current hit as a WAV onto a track or the desktop.");
     styleTool(presets_, "presets", "Search factory and saved presets. Star, save, rename, or delete your own.");
+    styleTool(library_, "library", "Open the full multi-bank Patch Library (banks, categories, tags, playlists, import/export).");
+    styleTool(panic_, "panic", "MIDI Panic: stop all notes, reset controllers, and clear tails.");
+    styleTool(settings_, "settings", "Open Extended Settings (Audio/ASIO/WASAPI, Zero-Latency, MIDI, Tuning, Guide).");
     slotA_.setTitle("Slot A");
     slotB_.setTitle("Slot B");
     copyAtoB_.setTitle("Copy A to B");
@@ -64,7 +67,7 @@ SuiteBar::SuiteBar() {
     drag_.setColour(juce::TextButton::textColourOffId, kInk);
     slotA_.setClickingTogglesState(false);
     slotB_.setClickingTogglesState(false);
-    for (auto* button : { &undo_, &redo_, &slotA_, &slotB_, &copyAtoB_, &copyBtoA_, static_cast<MidiActionButton*>(&drag_), &presets_ })
+    for (auto* button : { &undo_, &redo_, &slotA_, &slotB_, &copyAtoB_, &copyBtoA_, static_cast<MidiActionButton*>(&drag_), &presets_, &library_, &panic_, &settings_ })
         addAndMakeVisible(button);
     undo_.onClick = [this] { if (actions_.undo) actions_.undo(); refresh(); };
     redo_.onClick = [this] { if (actions_.redo) actions_.redo(); refresh(); };
@@ -73,6 +76,9 @@ SuiteBar::SuiteBar() {
     copyAtoB_.onClick = [this] { if (actions_.copyAtoB) actions_.copyAtoB(); refresh(); };
     copyBtoA_.onClick = [this] { if (actions_.copyBtoA) actions_.copyBtoA(); refresh(); };
     presets_.onClick = [this] { if (actions_.togglePresets) actions_.togglePresets(); };
+    library_.onClick = [this] { if (actions_.toggleLibrary) actions_.toggleLibrary(); };
+    panic_.onClick = [this] { if (actions_.panic) actions_.panic(); };
+    settings_.onClick = [this] { if (actions_.toggleSettings) actions_.toggleSettings(); };
     refresh();
 }
 
@@ -103,7 +109,10 @@ void SuiteBar::resized() {
     place(copyAtoB_, 76);
     place(copyBtoA_, 76);
     place(drag_, 100);
-    place(presets_, 92);
+    place(presets_, 86);
+    place(library_, 80);
+    place(panic_, 68);
+    place(settings_, 68);
 }
 
 PresetBrowser::PresetBrowser(std::vector<juce::String> factoryNames)
@@ -134,11 +143,18 @@ PresetBrowser::PresetBrowser(std::vector<juce::String> factoryNames)
     list_.setRowHeight(28);
     list_.setColour(juce::ListBox::backgroundColourId, kInk);
     list_.setColour(juce::ListBox::outlineColourId, kEdge);
-    for (auto* button : { &save_, &rename_, &remove_ }) {
+    for (auto* button : { &favsOnly_, &save_, &rename_, &remove_ }) {
         button->setTitle(button->getButtonText());
         button->setColour(juce::TextButton::buttonOnColourId, kViolet);
         addAndMakeVisible(button);
     }
+    favsOnly_.setComponentID("presetFavsOnly");
+    favsOnly_.setTooltip("Show starred favorite presets only.");
+    favsOnly_.onClick = [this] {
+        favoritesOnly_ = !favoritesOnly_;
+        favsOnly_.setToggleState(favoritesOnly_, juce::dontSendNotification);
+        refresh();
+    };
     save_.setComponentID("presetSave");
     rename_.setComponentID("presetRename");
     remove_.setComponentID("presetDelete");
@@ -228,7 +244,10 @@ void PresetBrowser::resized() {
     auto area = getLocalBounds().reduced(12);
     title_.setBounds(area.removeFromTop(24));
     area.removeFromTop(6);
-    search_.setBounds(area.removeFromTop(32));
+    auto searchRow = area.removeFromTop(40);
+    favsOnly_.setBounds(searchRow.removeFromRight(62));
+    searchRow.removeFromRight(4);
+    search_.setBounds(searchRow.reduced(0, 4));
     area.removeFromTop(6);
     name_.setBounds(area.removeFromTop(32));
     area.removeFromTop(6);
@@ -352,7 +371,7 @@ void PresetBrowser::step(const juce::String& current, int direction) {
 void PresetBrowser::refresh() {
     disarm();
     const int keep = selected_;
-    entries_ = library_.list(search_.getText().trim());
+    entries_ = library_.list(search_.getText().trim(), favoritesOnly_);
     list_.updateContent();
     if (keep >= 0 && keep < rowCount()) list_.selectRow(keep);
     updateButtons();

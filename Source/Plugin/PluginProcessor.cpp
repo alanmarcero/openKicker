@@ -50,6 +50,20 @@ OpenEdmKickProcessor::OpenEdmKickProcessor()
           };
       }()) {
     setLatencySamples(core::KickEngine::kLatencySamples);
+    reportedLatency_ = core::KickEngine::kLatencySamples;
+    (void)suite::StandaloneAudioBridge::instance();
+    extendedSettings_.qwertyCaptureEnabled = (wrapperType == wrapperType_Standalone);
+    if (wrapperType != wrapperType_Undefined)
+        extendedSettings_.loadDefaults("openEDMKick");
+    syncRtSettingsFromExtended();
+    userBanksRoot_ = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+                         .getChildFile("Alan Marcero")
+                         .getChildFile("openEDMKick")
+                         .getChildFile("UserBanks");
+    patchManager_ = suite::PatchBankManager("openEDMKick");
+    if (wrapperType != wrapperType_Undefined)
+        patchManager_.loadDatabase();
+    populateFactoryPatchBank();
     engine_.prepare(48000.0);
     openedmkick::presets::apply(openedmkick::presets::factoryPresets().front(), parameters);
     history_ = std::make_unique<suite::ParameterUndo>(*this);
@@ -68,8 +82,11 @@ OpenEdmKickProcessor::OpenEdmKickProcessor()
     };
     history_->onParameterChange = [this] { presetEdited_.store(true); };
     ab_.seed(captureSoundState());
-    routing_.onActionAssigned = [this] { if (!isTimerRunning()) startTimerHz(30); };
+    routing_.onActionAssigned = [this] { if (!isTimerRunning() && juce::MessageManager::getInstanceWithoutCreating() != nullptr) startTimerHz(30); };
+    if (wrapperType != wrapperType_Undefined && juce::MessageManager::getInstanceWithoutCreating() != nullptr)
+        startTimerHz(30);
     lastSession_.initialize();
+    syncLatencyIfNeeded();
 }
 
 OpenEdmKickProcessor::~OpenEdmKickProcessor() {
@@ -82,14 +99,70 @@ void OpenEdmKickProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
     preparedRate_ = sampleRate;
     engine_.prepare(sampleRate);
     midiEventScratch_.reserve(kMaxMidiEvents);
+    syncLatencyIfNeeded();
     juce::ignoreUnused(samplesPerBlock);
 }
 
+void OpenEdmKickProcessor::timerCallback() {
+    dispatchMidiActions();
+    syncLatencyIfNeeded();
+}
+
+void OpenEdmKickProcessor::syncLatencyIfNeeded() {
+    const int desired = desiredLatencySamples();
+    latencyUpdatePending_.store(false, std::memory_order_release);
+    if (desired == reportedLatency_) return;
+    reportedLatency_ = desired;
+    setLatencySamples(desired);
+}
+
+void OpenEdmKickProcessor::syncRtSettingsFromExtended() noexcept {
+    zeroLatencyMode_.store(extendedSettings_.rt.zeroLatencyMode, std::memory_order_release);
+    rtMidiChannel_.store(extendedSettings_.rt.midiChannelFilter, std::memory_order_relaxed);
+    rtIgnoreProgramChange_.store(extendedSettings_.rt.ignoreProgramChange, std::memory_order_relaxed);
+    rtVelocityCurve_.store(extendedSettings_.rt.velocityCurve, std::memory_order_relaxed);
+    const int pb = extendedSettings_.rt.pitchBendRangeOverride > 0 ? extendedSettings_.rt.pitchBendRangeOverride : 2;
+    rtPitchBendRange_.store(std::clamp(pb, 1, 48), std::memory_order_relaxed);
+    rtSustainInverted_.store(extendedSettings_.rt.sustainInverted, std::memory_order_relaxed);
+    const double a4Cents = 1200.0 * std::log2(std::clamp(extendedSettings_.rt.masterTuneA4Hz, 415.0, 466.0) / 440.0);
+    rtMasterTuneCents_.store(static_cast<float>(a4Cents + extendedSettings_.rt.masterTuneCents), std::memory_order_relaxed);
+    rtScaleRoot_.store(extendedSettings_.rt.scaleLockRoot, std::memory_order_relaxed);
+    rtScaleType_.store(extendedSettings_.rt.scaleLockType, std::memory_order_relaxed);
+    latencyUpdatePending_.store(true, std::memory_order_release);
+}
+
+void OpenEdmKickProcessor::applyExtendedSettings(const suite::ExtendedSettings& s) {
+    extendedSettings_ = s;
+    syncRtSettingsFromExtended();
+    auto* mm = juce::MessageManager::getInstanceWithoutCreating();
+    if (mm == nullptr || mm->isThisTheMessageThread())
+        syncLatencyIfNeeded();
+    lastSession_.markDirty();
+}
+
+void OpenEdmKickProcessor::setZeroLatencyMode(bool enabled) {
+    extendedSettings_.rt.zeroLatencyMode = enabled;
+    zeroLatencyMode_.store(enabled, std::memory_order_release);
+    latencyUpdatePending_.store(true, std::memory_order_release);
+    auto* mm = juce::MessageManager::getInstanceWithoutCreating();
+    if (mm == nullptr || mm->isThisTheMessageThread())
+        syncLatencyIfNeeded();
+    lastSession_.markDirty();
+}
+
 void OpenEdmKickProcessor::dispatchMidiActions() {
+    const int pendingProg = pendingMidiProgram_.exchange(-1, std::memory_order_acq_rel);
+    if (pendingProg >= 0 && pendingProg < getNumPrograms())
+        setCurrentProgram(pendingProg);
+
     juce::String id;
     while (routing_.popAction(id)) {
         if (auto* editor = dynamic_cast<OpenEdmKickEditor*>(getActiveEditor())) {
             if (editor->performMidiAction(id)) continue;
+        }
+        if (id == "panic") {
+            triggerPanic();
+            continue;
         }
         if (id == "prevPreset" || id == "nextPreset") {
             const int direction = id == "nextPreset" ? 1 : -1;
@@ -171,19 +244,27 @@ core::EngineSettings OpenEdmKickProcessor::currentEngineSettings() const noexcep
             values_.eqLowFreq->load(), values_.eqLowDb->load(),
             values_.eqMidFreq->load(), values_.eqMidDb->load(),
             values_.eqHighFreq->load(), values_.eqHighDb->load()
-        }
+        },
+        zeroLatencyMode_.load(std::memory_order_acquire)
     };
     const int signature = choice(values_.timeSignature);
     settings.manualBpm = isOn(values_.clockSync) ? 0 : static_cast<double>(values_.tempoBpm->load());
     settings.manualBeatsPerBar = (!isOn(values_.clockSync) || signature != 0) ? params::beatsPerBarForSignature(signature) : 0;
     settings.monoMode = isOn(values_.monoMode);
     settings.assignedControllers = routing_.assignedControllers();
+    settings.pitchBendSemitones = livePitchBendSemitones_.load(std::memory_order_relaxed);
+    settings.masterTuneCents = rtMasterTuneCents_.load(std::memory_order_relaxed);
 
     return settings;
 }
 
 void OpenEdmKickProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) {
     juce::ScopedNoDenormals noDenormals;
+    if (panicPending_.exchange(false, std::memory_order_acq_rel)) {
+        engine_.panic();
+        livePitchBendSemitones_.store(0.0f, std::memory_order_relaxed);
+        routing_.clearPerformance();
+    }
     const auto choice = [](const std::atomic<float>* value) { return static_cast<int>(value->load()); };
     auto settings = currentEngineSettings();
 
@@ -208,15 +289,27 @@ void OpenEdmKickProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::
         return core::Transport{ bpm, *position->getPpqPosition(), beatsPerBar, true };
     }();
 
+    const int chFilter = rtMidiChannel_.load(std::memory_order_relaxed);
+    const bool ignorePc = rtIgnoreProgramChange_.load(std::memory_order_relaxed);
+    const float velCurve = rtVelocityCurve_.load(std::memory_order_relaxed);
+    const int pbRange = rtPitchBendRange_.load(std::memory_order_relaxed);
+    const bool sustainInv = rtSustainInverted_.load(std::memory_order_relaxed);
+    const int scaleRoot = rtScaleRoot_.load(std::memory_order_relaxed);
+    const auto scaleType = static_cast<suite::ScaleLockType>(rtScaleType_.load(std::memory_order_relaxed));
+
     midiEventScratch_.clear();
     const int lastSample = std::max(0, buffer.getNumSamples() - 1);
     std::ranges::for_each(midi, [&](const juce::MidiMessageMetadata& metadata) {
         if (midiEventScratch_.size() >= kMaxMidiEvents - 2) return;
         const auto message = metadata.getMessage();
+        if (chFilter > 0 && message.getChannel() > 0 && message.getChannel() != chFilter) return;
         const int sample = std::clamp(metadata.samplePosition, 0, lastSample);
         if (message.isNoteOn() && message.getFloatVelocity() > 0.0f) {
-            const int note = message.getNoteNumber();
-            const float velocity = message.getFloatVelocity();
+            const int rawNote = message.getNoteNumber();
+            const int note = (scaleType == suite::ScaleLockType::Off)
+                ? rawNote
+                : suite::applyScaleLock(rawNote, scaleRoot, scaleType);
+            const float velocity = suite::shapeCurve01(message.getFloatVelocity(), velCurve);
             midiEventScratch_.emplace_back(core::MidiTrigger{ sample, note, velocity, false, message.getChannel() });
             displayMidiNote.store(note, std::memory_order_relaxed);
             displayMidiHz.store(core::noteFrequencyHz(note), std::memory_order_relaxed);
@@ -224,12 +317,41 @@ void OpenEdmKickProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::
             return;
         }
         if (message.isNoteOff()) {
-            midiEventScratch_.emplace_back(core::MidiNoteOff{sample, message.getNoteNumber(), message.getChannel()});
+            const int rawNote = message.getNoteNumber();
+            const int note = (scaleType == suite::ScaleLockType::Off)
+                ? rawNote
+                : suite::applyScaleLock(rawNote, scaleRoot, scaleType);
+            midiEventScratch_.emplace_back(core::MidiNoteOff{sample, note, message.getChannel()});
+            return;
+        }
+        if (message.isPitchWheel()) {
+            const float norm = (static_cast<float>(message.getPitchWheelValue()) - 8192.0f) / 8192.0f;
+            const float semis = norm * static_cast<float>(pbRange);
+            livePitchBendSemitones_.store(semis, std::memory_order_relaxed);
+            settings.pitchBendSemitones = semis;
+            return;
+        }
+        if (message.isProgramChange()) {
+            if (!ignorePc) {
+                const int bank = (midiBankMsb_ * 128 + midiBankLsb_) * 128;
+                const int target = bank + message.getProgramChangeNumber();
+                const int numProgs = static_cast<int>(openedmkick::presets::factoryPresets().size());
+                if (numProgs > 0)
+                    pendingMidiProgram_.store(std::clamp(target, 0, numProgs - 1), std::memory_order_release);
+                routing_.clearPerformance();
+            }
             return;
         }
         if (!message.isController()) return;
         const int controller = message.getControllerNumber();
-        const int value = message.getControllerValue();
+        int value = message.getControllerValue();
+        if (controller == 0) { midiBankMsb_ = value; return; }
+        if (controller == 32) { midiBankLsb_ = value; return; }
+        if (controller == 64 && sustainInv) value = 127 - value;
+        if (controller == 121) {
+            livePitchBendSemitones_.store(0.0f, std::memory_order_relaxed);
+            settings.pitchBendSemitones = 0.0f;
+        }
         midiEventScratch_.emplace_back(core::MidiCcEvent{ sample, controller, value });
         if (routing_.captureActionCc(controller, value)) {
             midiEventScratch_.emplace_back(core::MidiTrigger{ sample, core::kDefaultMidiNote, 1.0f, true });
@@ -269,6 +391,12 @@ void OpenEdmKickProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::
     buffer.clear();
     engine_.process(settings, transport, {}, buffer.getArrayOfWritePointers(),
                     buffer.getNumChannels(), buffer.getNumSamples(), {}, midiEventScratch_, routing);
+    auto& bridge = suite::StandaloneAudioBridge::instance();
+    if (buffer.getNumChannels() > 0 && buffer.getNumSamples() > 0) {
+        float* right = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : nullptr;
+        bridge.mixMetronomeIfEnabled(buffer.getWritePointer(0), right, buffer.getNumSamples(), preparedRate_);
+        bridge.tapAudioBlock(buffer.getArrayOfReadPointers(), buffer.getNumChannels(), buffer.getNumSamples());
+    }
     displayTailSeconds_.store(engine_.remainingTailSeconds());
     // The editor takes the peak with exchange, so keep the highest block peak until it reads.
     const float blockPeak = engine_.currentPeak();
@@ -387,7 +515,11 @@ void OpenEdmKickProcessor::getStateInformation(juce::MemoryBlock& destData) {
     state.setProperty("abSlot", ab_.active(), nullptr);
     const auto& other = ab_.slot(1 - ab_.active());
     if (other.getSize() > 0) state.setProperty("abOther", other.toBase64Encoding(), nullptr);
-    if (auto xml = state.createXml()) copyXmlToBinary(*xml, destData);
+    if (auto xml = state.createXml()) {
+        if (auto ext = extendedSettings_.toXml())
+            xml->addChildElement(ext.release());
+        copyXmlToBinary(*xml, destData);
+    }
 }
 
 bool OpenEdmKickProcessor::recallSound(const void* data, int sizeInBytes, bool loadCompareSlots, bool forceCustom) {
@@ -429,6 +561,10 @@ bool OpenEdmKickProcessor::recallSound(const void* data, int sizeInBytes, bool l
     {
         const std::scoped_lock lock(stateMutex_);
         if (loadCompareSlots) {
+            if (auto* extXml = xml->getChildByName("OpenAMExtendedSettings")) {
+                extendedSettings_.fromXml(extXml);
+                syncRtSettingsFromExtended();
+            }
             const auto sound = encodeTree(buildSoundTree());
             juce::MemoryBlock other;
             if (state.hasProperty("abOther")) other.fromBase64Encoding(state.getProperty("abOther").toString());
@@ -441,6 +577,11 @@ bool OpenEdmKickProcessor::recallSound(const void* data, int sizeInBytes, bool l
                 ab_.seed(sound);
             }
         }
+    }
+    if (loadCompareSlots) {
+        auto* mm = juce::MessageManager::getInstanceWithoutCreating();
+        if (mm == nullptr || mm->isThisTheMessageThread())
+            syncLatencyIfNeeded();
     }
     return true;
 }
@@ -612,6 +753,266 @@ juce::File OpenEdmKickProcessor::renderHitToTemporaryWav() const {
         + juce::String(juce::Time::currentTimeMillis()) + ".wav");
     if (!suite::writeStereoWav(file, hit, hitSampleRate, 24)) return {};
     return file;
+}
+
+void OpenEdmKickProcessor::populateFactoryPatchBank() {
+    std::vector<suite::BankRecord> banks;
+    suite::BankRecord factoryBank;
+    factoryBank.id = "factory";
+    factoryBank.name = "Factory Kicks";
+    factoryBank.kind = suite::BankKind::Factory;
+    factoryBank.readOnly = true;
+    factoryBank.originalIndex = 0;
+
+    const auto& factory = openedmkick::presets::factoryPresets();
+    factoryBank.patches.reserve(factory.size());
+    for (size_t i = 0; i < factory.size(); ++i) {
+        suite::PatchRecord rec;
+        rec.uri = "factory::" + juce::String(static_cast<int>(i));
+        rec.bankId = factoryBank.id;
+        rec.bankIndex = 0;
+        rec.slotIndex = static_cast<int>(i);
+        rec.name = factory[i].name;
+        const juce::String family = rec.name.upToFirstOccurrenceOf(" / ", false, false);
+        rec.nativeCategory = family.isNotEmpty() ? family : "Kick";
+        rec.stdCategory = "Percussion/Drum";
+        rec.readOnly = true;
+        juce::String hashSeed = rec.name;
+        for (const auto& [k, v] : factory[i].values)
+            hashSeed << "|" << k << "=" << juce::String(v, 4);
+        rec.contentHash = suite::fnv1a64(hashSeed.toRawUTF8(), hashSeed.getNumBytesAsUTF8());
+        factoryBank.patches.push_back(std::move(rec));
+    }
+    banks.push_back(std::move(factoryBank));
+
+    // User Banks directory (plus legacy Presets folder as User Bank 1)
+    const auto scanUserBank = [&](const juce::String& bankId, const juce::String& bankName, const juce::File& folder, int idx) {
+        suite::BankRecord bank;
+        bank.id = bankId;
+        bank.name = bankName;
+        bank.kind = suite::BankKind::User;
+        bank.readOnly = false;
+        bank.originalIndex = idx;
+        bank.folderPath = folder;
+        if (folder.isDirectory()) {
+            auto files = folder.findChildFiles(juce::File::findFiles, false, "*.oekpreset;*.fxp");
+            files.sort();
+            int slot = 0;
+            for (const auto& f : files) {
+                suite::PatchRecord rec;
+                rec.uri = bankId + "::" + f.getFileNameWithoutExtension();
+                rec.bankId = bankId;
+                rec.bankIndex = idx;
+                rec.slotIndex = slot++;
+                rec.name = f.getFileNameWithoutExtension();
+                rec.nativeCategory = bankName;
+                rec.stdCategory = "Percussion/Drum";
+                rec.readOnly = false;
+                rec.sourceFile = f;
+                juce::MemoryBlock bytes;
+                if (f.loadFileAsData(bytes) && bytes.getSize() > 0)
+                    rec.contentHash = suite::fnv1a64(bytes.getData(), bytes.getSize());
+                bank.patches.push_back(std::move(rec));
+            }
+        }
+        banks.push_back(std::move(bank));
+    };
+
+    const auto legacyPresetsDir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+                                      .getChildFile("Alan Marcero")
+                                      .getChildFile("openEDMKick")
+                                      .getChildFile("Presets");
+    scanUserBank("user_default", "User Presets", legacyPresetsDir, 1);
+
+    if (userBanksRoot_.isDirectory()) {
+        int idx = 2;
+        for (const auto& sub : userBanksRoot_.findChildFiles(juce::File::findDirectories, false)) {
+            scanUserBank("user_" + sub.getFileName(), sub.getFileName(), sub, idx++);
+        }
+    }
+    patchManager_.setBanks(std::move(banks));
+}
+
+void OpenEdmKickProcessor::refreshPatchBanks() {
+    populateFactoryPatchBank();
+}
+
+bool OpenEdmKickProcessor::loadPatchRecord(const suite::PatchRecord& rec) {
+    if (rec.bankId == "factory") {
+        if (rec.slotIndex < 0 || rec.slotIndex >= getNumPrograms()) return false;
+        setCurrentProgram(rec.slotIndex);
+        patchManager_.recordRecent(rec.uri);
+        return true;
+    }
+    if (!rec.sourceFile.existsAsFile()) return false;
+    return importPatchFile(rec.sourceFile);
+}
+
+bool OpenEdmKickProcessor::saveCurrentPatchToUserBank(const juce::String& name, const juce::String& bankId) {
+    const auto clean = name.trim().replaceCharacters("/\\:*?\"<>|", "_________");
+    if (clean.isEmpty()) return false;
+    juce::File folder = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+                            .getChildFile("Alan Marcero")
+                            .getChildFile("openEDMKick")
+                            .getChildFile("Presets");
+    for (const auto& b : patchManager_.banks()) {
+        if (!b.readOnly && b.id == bankId && b.folderPath != juce::File()) {
+            folder = b.folderPath;
+            break;
+        }
+    }
+    if (!folder.createDirectory()) return false;
+    const auto state = captureSoundState();
+    if (state.getSize() == 0) return false;
+    const auto dest = folder.getChildFile(clean + ".oekpreset");
+    if (!dest.replaceWithData(state.getData(), state.getSize())) return false;
+    setUserPreset(clean);
+    populateFactoryPatchBank();
+    return true;
+}
+
+bool OpenEdmKickProcessor::createUserPatchBank(const juce::String& name) {
+    const auto clean = name.trim().replaceCharacters("/\\:*?\"<>|", "_________");
+    if (clean.isEmpty()) return false;
+    if (!userBanksRoot_.createDirectory()) return false;
+    if (!userBanksRoot_.getChildFile(clean).createDirectory()) return false;
+    populateFactoryPatchBank();
+    return true;
+}
+
+bool OpenEdmKickProcessor::renameUserPatchBank(const juce::String& bankId, const juce::String& newName) {
+    const auto clean = newName.trim().replaceCharacters("/\\:*?\"<>|", "_________");
+    if (clean.isEmpty() || bankId == "factory" || bankId == "user_default") return false;
+    for (const auto& b : patchManager_.banks()) {
+        if (b.id != bankId || b.readOnly || !b.folderPath.isDirectory()) continue;
+        const auto target = b.folderPath.getSiblingFile(clean);
+        if (target.exists()) return false;
+        if (!b.folderPath.moveFileTo(target)) return false;
+        populateFactoryPatchBank();
+        return true;
+    }
+    return false;
+}
+
+bool OpenEdmKickProcessor::duplicateUserPatchBank(const juce::String& bankId) {
+    if (bankId == "factory") return false;
+    for (const auto& b : patchManager_.banks()) {
+        if (b.id != bankId || !b.folderPath.isDirectory()) continue;
+        if (!userBanksRoot_.createDirectory()) return false;
+        const auto target = userBanksRoot_.getNonexistentChildFile(b.name + " Copy", "");
+        if (!b.folderPath.copyDirectoryTo(target)) return false;
+        populateFactoryPatchBank();
+        return true;
+    }
+    return false;
+}
+
+bool OpenEdmKickProcessor::deleteUserPatchBank(const juce::String& bankId) {
+    if (bankId == "factory" || bankId == "user_default") return false;
+    for (const auto& b : patchManager_.banks()) {
+        if (b.id != bankId || b.readOnly || !b.folderPath.isDirectory()) continue;
+        if (!b.folderPath.deleteRecursively()) return false;
+        populateFactoryPatchBank();
+        return true;
+    }
+    return false;
+}
+
+bool OpenEdmKickProcessor::importPatchFile(const juce::File& file) {
+    if (!file.existsAsFile()) return false;
+    const auto ext = file.getFileExtension().toLowerCase();
+    if (ext == ".zip") {
+        const auto dest = userBanksRoot_.getChildFile(file.getFileNameWithoutExtension());
+        std::vector<juce::File> extracted;
+        if (!suite::PatchBankManager::extractZipToFolder(file, dest, extracted)) return false;
+        populateFactoryPatchBank();
+        return true;
+    }
+    if (ext == ".fxp") {
+        juce::MemoryBlock chunk;
+        juce::String patchName;
+        if (!suite::PatchBankManager::readFxpChunk(file, patchName, chunk)) return false;
+        return applySoundState(chunk, patchName.isNotEmpty() ? patchName : file.getFileNameWithoutExtension());
+    }
+    juce::MemoryBlock bytes;
+    if (!file.loadFileAsData(bytes) || bytes.getSize() == 0) return false;
+    return applySoundState(bytes, file.getFileNameWithoutExtension());
+}
+
+bool OpenEdmKickProcessor::exportPatchPackZip(const juce::File& destZip) {
+    std::vector<juce::File> files;
+    for (const auto& b : patchManager_.banks()) {
+        if (b.readOnly) continue;
+        for (const auto& p : b.patches)
+            if (p.sourceFile.existsAsFile()) files.push_back(p.sourceFile);
+    }
+    if (patchManager_.databaseFile().existsAsFile())
+        files.push_back(patchManager_.databaseFile());
+    if (files.empty()) {
+        const auto tmp = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                             .getChildFile("openKicker-export-" + juce::String(juce::Time::currentTimeMillis()) + ".fxp");
+        suite::PatchBankManager::writeFxpChunk(tmp, 0x4F65646Bu /* Oedk */, presetName(), captureSoundState());
+        files.push_back(tmp);
+        const bool ok = suite::PatchBankManager::exportFilesToZip(destZip, files);
+        tmp.deleteFile();
+        return ok;
+    }
+    return suite::PatchBankManager::exportFilesToZip(destZip, files);
+}
+
+void OpenEdmKickProcessor::initDefaultPatch() {
+    changeSound("Init Patch", [this] {
+        const auto locked = routing_.lockedValues();
+        for (auto* p : getParameters()) {
+            if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*>(p)) {
+                if (routing_.isLocked(ranged->paramID)) continue;
+                ranged->setValueNotifyingHost(ranged->getDefaultValue());
+            }
+        }
+        routing_.restoreLocked(locked);
+        setUserPreset("Init Kick");
+        return true;
+    });
+}
+
+void OpenEdmKickProcessor::revertToSavedPatch() {
+    if (!restoredCustomState_.load()) {
+        setCurrentProgram(currentProgram_);
+        return;
+    }
+    const auto name = presetName();
+    for (const auto& b : patchManager_.banks()) {
+        for (const auto& p : b.patches) {
+            if (p.name == name && p.sourceFile.existsAsFile()) {
+                importPatchFile(p.sourceFile);
+                return;
+            }
+        }
+    }
+}
+
+void OpenEdmKickProcessor::mutateCurrentPatch(float amount) {
+    changeSound("Mutate Patch", [this, amount] {
+        suite::PatchBankManager::mutateApvtsParameters(
+            parameters,
+            amount,
+            [this](const juce::String& id) { return routing_.isLocked(id); },
+            [](const juce::String& id) {
+                return id == params::kOutput || id == params::kLimiterEnabled || id == params::kCeiling;
+            },
+            static_cast<uint32_t>(juce::Time::getHighResolutionTicks()));
+        presetEdited_.store(true);
+        return true;
+    });
+}
+
+void OpenEdmKickProcessor::copyPatchToClipboard() {
+    patchClipboard_ = captureSoundState();
+}
+
+bool OpenEdmKickProcessor::pastePatchFromClipboard() {
+    if (patchClipboard_.getSize() == 0) return false;
+    return applySoundState(patchClipboard_, {});
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() {

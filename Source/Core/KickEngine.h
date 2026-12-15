@@ -68,6 +68,7 @@ struct EffectSettings {
     bool lowPassMidi = false;
     float stereoWidth = 0.0f;
     ThreeBandEqSettings eq{};
+    bool zeroLatencyLimiter = false;
 };
 
 struct EngineSettings {
@@ -84,6 +85,8 @@ struct EngineSettings {
     double manualBeatsPerBar = 0;
     bool monoMode = false;
     std::bitset<128> assignedControllers;
+    float pitchBendSemitones = 0.0f;
+    float masterTuneCents = 0.0f;
 };
 
 struct MidiRouting {
@@ -100,6 +103,7 @@ public:
 
     void prepare(double sampleRate);
     void reset() noexcept;
+    void panic() noexcept;
     // Each input span must be sorted by sampleOffset, retaining input order for ties.
     void process(
         const EngineSettings& settings,
@@ -150,6 +154,8 @@ private:
     std::array<int, kPolyphony> voiceNotes_{};
     std::array<int, kPolyphony> voiceChannels_{};
     std::array<uint64_t, kPolyphony> voiceAges_{};
+    std::array<bool, kPolyphony> voiceSustained_{};
+    bool sustainPedal_ = false;
     uint64_t voiceCounter_ = 0;
     bool ampWasEnabled_ = false;
     bool monoWasEnabled_ = false;

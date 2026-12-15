@@ -22,7 +22,7 @@ public:
     [[nodiscard]] const juce::File& directory() const noexcept { return directory_; }
     void setDirectory(juce::File directory);
 
-    [[nodiscard]] std::vector<PresetEntry> list(const juce::String& query) const;
+    [[nodiscard]] std::vector<PresetEntry> list(const juce::String& query, bool favoritesOnly = false) const;
     [[nodiscard]] bool isFactory(const juce::String& name) const;
     [[nodiscard]] bool exists(const juce::String& name) const;
     bool save(const juce::String& name, const juce::MemoryBlock& state);

@@ -89,7 +89,32 @@ void KickEngine::reset() noexcept {
     voiceNotes_.fill(0);
     voiceChannels_.fill(0);
     voiceAges_.fill(0);
+    voiceSustained_.fill(false);
+    sustainPedal_ = false;
     voiceCounter_ = 0;
+}
+
+void KickEngine::panic() noexcept {
+    std::ranges::for_each(forwardVoices_, [](KickVoice& voice) { voice.reset(); });
+    std::ranges::for_each(reverseVoices_, [](KickVoice& voice) { voice.reset(); });
+    voiceNotes_.fill(0);
+    voiceChannels_.fill(0);
+    voiceAges_.fill(0);
+    voiceSustained_.fill(false);
+    sustainPedal_ = false;
+    reverseArmed_ = false;
+    std::ranges::for_each(drive_, [](DistortionShaper& effect) { effect.reset(); });
+    compressor_.reset();
+    reverb_.reset();
+    std::ranges::for_each(toneFilter_, [](ToneFilter& effect) { effect.reset(); });
+    eq_.reset();
+    limiter_.reset();
+    std::ranges::for_each(widthMidLp_, [](dsp::Svf& stage) { stage.reset(); });
+    std::ranges::for_each(widthMidHp_, [](dsp::Svf& stage) { stage.reset(); });
+    std::ranges::for_each(widthSideLp_, [](dsp::Svf& stage) { stage.reset(); });
+    std::ranges::for_each(widthSideHp_, [](dsp::Svf& stage) { stage.reset(); });
+    std::ranges::for_each(widthAllpass_, [](ThiranSchroederStage& stage) { stage.reset(); });
+    effectTailRemaining_ = 0;
 }
 
 int KickEngine::activeNoteCount() const noexcept {
@@ -124,6 +149,7 @@ void KickEngine::resetSlot(size_t slot) noexcept {
     voiceNotes_[slot] = 0;
     voiceChannels_[slot] = 0;
     voiceAges_[slot] = 0;
+    voiceSustained_[slot] = false;
 }
 
 void KickEngine::synchronizePlaybackMode(bool ampEnabled, bool monoMode) noexcept {
@@ -203,6 +229,7 @@ void KickEngine::triggerNote(
         voiceNotes_[voiceSlot] = midiNote;
         voiceChannels_[voiceSlot] = midiChannel;
         voiceAges_[voiceSlot] = ++voiceCounter_;
+        voiceSustained_[voiceSlot] = false;
     } else if (settings.monoMode) {
         for (size_t slot = 1; slot < kPolyphony; ++slot) resetSlot(slot);
     }
@@ -230,9 +257,12 @@ void KickEngine::triggerNote(
     if (reverse && length > 0) reverseLevel = unit(settings.effects.reverseMix);
     const float forwardLevel = reverse && length > 0 ? 1.0f - reverseLevel : 1.0f;
 
+    const float pitchOffsetSemitones = settings.pitchBendSemitones + settings.masterTuneCents * 0.01f;
     std::ranges::for_each(std::views::iota(size_t{ 0 }, static_cast<size_t>(kNumSoundLayers)), [&](size_t i) {
         if (onlyLayer >= 0 && i != static_cast<size_t>(onlyLayer)) return;
-        const auto& layer = settings.layers[i];
+        DrumLayerSettings layer = settings.layers[i];
+        if (std::abs(pitchOffsetSemitones) > 1.0e-5f)
+            layer.transposeSemitones = std::clamp(layer.transposeSemitones + pitchOffsetSemitones, -24.0f, 24.0f);
         const size_t voiceIndex = voiceSlot * kNumSoundLayers + i;
         if (!layer.enabled || layer.gain <= 0.0001f) {
             forwardVoices_[voiceIndex].reset();
@@ -323,16 +353,50 @@ void KickEngine::process(
                 case 20: reverseCcEnabled_ = value >= 0.5f; break;
                 case 21: highPassCcEnabled_ = value >= 0.5f; break;
                 case 22: lowPassCcEnabled_ = value >= 0.5f; break;
+                case 64:
+                    if (!settings.assignedControllers[64]) {
+                        const bool down = value >= 0.5f;
+                        sustainPedal_ = down;
+                        if (!down) {
+                            for (size_t slot = 0; slot < kPolyphony; ++slot) {
+                                if (!voiceSustained_[slot]) continue;
+                                voiceSustained_[slot] = false;
+                                for (size_t layer = 0; layer < kNumSoundLayers; ++layer) {
+                                    forwardVoices_[slot * kNumSoundLayers + layer].release();
+                                    reverseVoices_[slot * kNumSoundLayers + layer].release();
+                                }
+                            }
+                        }
+                    }
+                    break;
                 case 120:
-                    std::ranges::for_each(forwardVoices_, [](KickVoice& voice) { voice.reset(); });
-                    std::ranges::for_each(reverseVoices_, [](KickVoice& voice) { voice.reset(); });
-                    reverseArmed_ = false;
-                    limiter_.reset();
-                    reverb_.reset();
+                    panic();
                     break;
                 case 121:
                     midiVolume_ = midiExpression_ = midiBrightness_ = 1.0f;
                     reverseCcEnabled_ = highPassCcEnabled_ = lowPassCcEnabled_ = false;
+                    sustainPedal_ = false;
+                    for (size_t slot = 0; slot < kPolyphony; ++slot) {
+                        if (!voiceSustained_[slot]) continue;
+                        voiceSustained_[slot] = false;
+                        for (size_t layer = 0; layer < kNumSoundLayers; ++layer) {
+                            forwardVoices_[slot * kNumSoundLayers + layer].release();
+                            reverseVoices_[slot * kNumSoundLayers + layer].release();
+                        }
+                    }
+                    break;
+                case 123:
+                    sustainPedal_ = false;
+                    voiceSustained_.fill(false);
+                    for (size_t i = 0; i < forwardVoices_.size(); ++i) {
+                        if (settings.synth.ampEnabled) {
+                            forwardVoices_[i].release();
+                            reverseVoices_[i].release();
+                        } else {
+                            forwardVoices_[i].choke();
+                            reverseVoices_[i].choke();
+                        }
+                    }
                     break;
                 default: break;
             }
@@ -353,6 +417,7 @@ void KickEngine::process(
         const bool savedReverseCcEnabled = reverseCcEnabled_;
         const bool savedHighPassCcEnabled = highPassCcEnabled_;
         const bool savedLowPassCcEnabled = lowPassCcEnabled_;
+        const bool savedSustainPedal = sustainPedal_;
 
         const size_t midiBegin = midiCursor;
         while (midiCursor < midiEvents.size() && nextMidiSample <= sample) {
@@ -399,19 +464,27 @@ void KickEngine::process(
             reverseCcEnabled_ = savedReverseCcEnabled;
             highPassCcEnabled_ = savedHighPassCcEnabled;
             lowPassCcEnabled_ = savedLowPassCcEnabled;
+            sustainPedal_ = savedSustainPedal;
             std::ranges::for_each(sampleMidiEvents, [&](const MidiInputEvent& inputEvent) {
                 std::visit([&](const auto& event) {
                     if (event.sampleOffset != sample) return;
                     using Event = std::decay_t<decltype(event)>;
                     if constexpr (std::is_same_v<Event, MidiCcEvent>) {
-                        if (event.controller != 120) applyControlChange(event);
-                        if (event.controller == 120 && routing.apply != nullptr)
-                            routing.apply(routing.context, event.controller, event.value, liveSettings);
+                        if (event.controller != 120 && event.controller != 123) applyControlChange(event);
+                        if (event.controller == 120 || event.controller == 123) {
+                            sustainPedal_ = false;
+                            if (routing.apply != nullptr)
+                                routing.apply(routing.context, event.controller, event.value, liveSettings);
+                        }
                     }
                     if constexpr (std::is_same_v<Event, MidiTrigger>) triggerMidiNote(event);
                     if constexpr (std::is_same_v<Event, MidiNoteOff>) {
                         for (size_t slot = 0; slot < kPolyphony; ++slot) {
                             if (voiceNotes_[slot] != event.noteNumber || voiceChannels_[slot] != event.midiChannel) continue;
+                            if (sustainPedal_) {
+                                voiceSustained_[slot] = true;
+                                continue;
+                            }
                             for (size_t layer = 0; layer < kNumSoundLayers; ++layer) {
                                 forwardVoices_[slot * kNumSoundLayers + layer].release();
                                 reverseVoices_[slot * kNumSoundLayers + layer].release();
@@ -536,7 +609,10 @@ void KickEngine::process(
             float* secondChannel = nullptr;
             if (numChannels > 1) secondChannel = channels[1] + sample;
             const std::array<float*, 2> frame{ channels[0] + sample, secondChannel };
-            limiter_.process(frame.data(), std::min(2, numChannels), 1, settings.effects.ceilingGain);
+            if (settings.effects.zeroLatencyLimiter)
+                limiter_.processZeroLatency(frame.data(), std::min(2, numChannels), 1, settings.effects.ceilingGain);
+            else
+                limiter_.process(frame.data(), std::min(2, numChannels), 1, settings.effects.ceilingGain);
         }
         peak = std::max(peak, std::abs(channels[0][sample]));
         if (numChannels > 1) peak = std::max(peak, std::abs(channels[1][sample]));
