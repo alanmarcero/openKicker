@@ -599,14 +599,16 @@ bool OpenEdmKickProcessor::renderCurrentHit(juce::AudioBuffer<float>& destinatio
 juce::File OpenEdmKickProcessor::renderHitToTemporaryWav() const {
     juce::AudioBuffer<float> hit;
     if (!renderCurrentHit(hit)) return {};
-    auto directory = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("openEDMKick-hits");
+    auto directory = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("openKicker-hits");
     if (!directory.createDirectory()) return {};
     const auto cutoff = juce::Time::getCurrentTime() - juce::RelativeTime::hours(12.0);
-    for (const auto& old : directory.findChildFiles(juce::File::findFiles, false, "openEDMKick-*.wav"))
+    const auto staleHits = directory.findChildFiles(juce::File::findFiles, false, "openKicker-*.wav");
+    std::ranges::for_each(staleHits, [&](const auto& old) {
         if (old.getLastModificationTime() < cutoff) old.deleteFile();
+    });
     const int note = std::clamp(displayMidiNote.load(), 0, 127);
     const auto noteText = juce::String(core::noteName(note).data()) + juce::String(core::noteOctave(note));
-    const auto file = directory.getChildFile("openEDMKick-" + noteText.replaceCharacter('#', 's') + "-"
+    const auto file = directory.getChildFile("openKicker-" + noteText.replaceCharacter('#', 's') + "-"
         + juce::String(juce::Time::currentTimeMillis()) + ".wav");
     if (!suite::writeStereoWav(file, hit, hitSampleRate, 24)) return {};
     return file;
