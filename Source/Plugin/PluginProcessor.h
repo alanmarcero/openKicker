@@ -3,6 +3,7 @@
 #include "KickEngine.h"
 #include "ParameterRouting.h"
 #include "suite/AbCompare.h"
+#include "suite/LastSessionState.h"
 #include "suite/ParameterUndo.h"
 #include <array>
 #include <atomic>
@@ -259,6 +260,7 @@ private:
     double preparedRate_ = 48000.0;
     std::vector<openedmkick::core::MidiInputEvent> midiEventScratch_;
     int currentProgram_ = 0;
+    suite::LastSessionState lastSession_{ *this, "openEDMKick" };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(OpenEdmKickProcessor)
 };

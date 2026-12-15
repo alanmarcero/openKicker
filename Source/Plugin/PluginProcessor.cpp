@@ -69,9 +69,13 @@ OpenEdmKickProcessor::OpenEdmKickProcessor()
     history_->onParameterChange = [this] { presetEdited_.store(true); };
     ab_.seed(captureSoundState());
     routing_.onActionAssigned = [this] { if (!isTimerRunning()) startTimerHz(30); };
+    lastSession_.initialize();
 }
 
-OpenEdmKickProcessor::~OpenEdmKickProcessor() { stopTimer(); }
+OpenEdmKickProcessor::~OpenEdmKickProcessor() {
+    stopTimer();
+    lastSession_.shutdown();
+}
 
 void OpenEdmKickProcessor::prepareToPlay(double sampleRate, int samplesPerBlock) {
     const std::scoped_lock lock(stateMutex_);
@@ -315,7 +319,9 @@ void OpenEdmKickProcessor::setCurrentProgram(int index) {
     if (record) history_->endGroup();
     juce::AudioProcessorListener::ChangeDetails details;
     details.programChanged = true;
+    details.nonParameterStateChanged = true;
     updateHostDisplay(details);
+    lastSession_.markDirty();
 }
 
 juce::String OpenEdmKickProcessor::presetName() {
@@ -337,6 +343,8 @@ void OpenEdmKickProcessor::setUserPreset(const juce::String& name) {
         userPresetName_ = name;
     }
     presetEdited_.store(false);
+    updateHostDisplay(ChangeDetails().withNonParameterStateChanged(true));
+    lastSession_.markDirty();
 }
 
 const juce::String OpenEdmKickProcessor::getProgramName(int index) {
@@ -438,11 +446,18 @@ bool OpenEdmKickProcessor::recallSound(const void* data, int sizeInBytes, bool l
 }
 
 void OpenEdmKickProcessor::setStateInformation(const void* data, int sizeInBytes) {
-    if (!recallSound(data, sizeInBytes, true, false)) return;
-    if (history_ != nullptr) {
-        history_->clear();
-        history_->selectHistory(abSlot());
+    if (lastSession_.shouldIgnoreIncomingState()) return;
+    bool ok = false;
+    {
+        auto suppressDirty = lastSession_.suppressMarkingDirty();
+        ok = recallSound(data, sizeInBytes, true, false);
+        if (ok && history_ != nullptr) {
+            history_->clear();
+            history_->selectHistory(abSlot());
+        }
     }
+    if (ok)
+        lastSession_.onExternalStateRestored();
 }
 
 struct SoundSwapAction : public juce::UndoableAction {
@@ -487,6 +502,8 @@ void OpenEdmKickProcessor::selectAbSlot(int slot) {
     if (restored.getSize() > 0)
         recallSound(restored.getData(), static_cast<int>(restored.getSize()), false, false);
     if (history_ != nullptr) history_->selectHistory(next);
+    updateHostDisplay(ChangeDetails().withNonParameterStateChanged(true));
+    lastSession_.markDirty();
 }
 
 void OpenEdmKickProcessor::copyAbSlot(bool aToB) {
@@ -503,6 +520,8 @@ void OpenEdmKickProcessor::copyAbSlot(bool aToB) {
     }
     if (apply && copied.getSize() > 0) recallSound(copied.getData(), static_cast<int>(copied.getSize()), false, false);
     if (history_ != nullptr) history_->clearHistory(destination);
+    updateHostDisplay(ChangeDetails().withNonParameterStateChanged(true));
+    lastSession_.markDirty();
 }
 
 bool OpenEdmKickProcessor::applySoundState(const juce::MemoryBlock& state, const juce::String& userPresetName) {
