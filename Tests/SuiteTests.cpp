@@ -489,3 +489,43 @@ TEST_CASE("Editor toolbar exposes Panic, Library, Setup overlays and HoverInfoBa
     REQUIRE(editor->keyPressed(juce::KeyPress(juce::KeyPress::escapeKey)));
     REQUIRE_FALSE(dlg->isVisible());
 }
+
+TEST_CASE("lockMasterSection preserves master output and limiter across state restore and program change", "[suite][masterlock]") {
+    OpenEdmKickProcessor src;
+    setParam(src, "output_gain", 3.0f);
+    setParam(src, "limiter_enabled", 0.0f);
+    setParam(src, "limiter_ceiling", -0.2f);
+    auto extSrc = src.extendedSettings();
+    extSrc.rt.lockMasterSection = false;
+    extSrc.rt.masterVolumeDb = 1.5f;
+    extSrc.rt.limiterMode = 0;
+    extSrc.rt.limiterCeilingDb = -0.1f;
+    src.applyExtendedSettings(extSrc);
+    juce::MemoryBlock state;
+    src.getStateInformation(state);
+
+    OpenEdmKickProcessor dst;
+    setParam(dst, "output_gain", -6.0f);
+    setParam(dst, "limiter_enabled", 1.0f);
+    setParam(dst, "limiter_ceiling", -2.5f);
+    auto extDst = dst.extendedSettings();
+    extDst.rt.lockMasterSection = true;
+    extDst.rt.masterVolumeDb = -4.5f;
+    extDst.rt.limiterMode = 2;
+    extDst.rt.limiterCeilingDb = -1.8f;
+    dst.applyExtendedSettings(extDst);
+
+    dst.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+    REQUIRE(dst.extendedSettings().rt.lockMasterSection);
+    REQUIRE_THAT(dst.extendedSettings().rt.masterVolumeDb, WithinAbs(-4.5f, 0.05f));
+    REQUIRE(dst.extendedSettings().rt.limiterMode == 2);
+    REQUIRE_THAT(dst.extendedSettings().rt.limiterCeilingDb, WithinAbs(-1.8f, 0.05f));
+    REQUIRE_THAT(raw(dst, "output_gain"), WithinAbs(-6.0f, 0.1f));
+    REQUIRE_THAT(raw(dst, "limiter_enabled"), WithinAbs(1.0f, 0.01f));
+    REQUIRE_THAT(raw(dst, "limiter_ceiling"), WithinAbs(-2.5f, 0.1f));
+
+    dst.setCurrentProgram(3);
+    REQUIRE_THAT(raw(dst, "output_gain"), WithinAbs(-6.0f, 0.1f));
+    REQUIRE_THAT(raw(dst, "limiter_enabled"), WithinAbs(1.0f, 0.01f));
+    REQUIRE_THAT(raw(dst, "limiter_ceiling"), WithinAbs(-2.5f, 0.1f));
+}
