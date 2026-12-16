@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.13.0
+
+- Upgrades with zero-latency PDC, MIDI completeness, shared commercial suite, and CLAP plugin format.
+- Preserves locked master section across state/preset recall and fixes temp WAV overwrite and Linux standalone config path.
+
 ## v3.12.3
 
 - Standardizes the plugin product name, UI header, temporary hit WAV exports, CI packaging, and release scripts to `openKicker`.
