@@ -435,8 +435,17 @@ void OpenEdmKickProcessor::setCurrentProgram(int index) {
         const std::scoped_lock lock(stateMutex_);
         currentProgram_ = index;
         const auto locked = routing_.lockedValues();
+        const bool lockMaster = extendedSettings_.rt.lockMasterSection;
+        const float prevOut = lockMaster && parameters.getParameter(params::kOutput) ? parameters.getParameter(params::kOutput)->getValue() : 0.0f;
+        const float prevLim = lockMaster && parameters.getParameter(params::kLimiterEnabled) ? parameters.getParameter(params::kLimiterEnabled)->getValue() : 0.0f;
+        const float prevCeil = lockMaster && parameters.getParameter(params::kCeiling) ? parameters.getParameter(params::kCeiling)->getValue() : 0.0f;
         openedmkick::presets::apply(presets[static_cast<size_t>(index)], parameters);
         routing_.restoreLocked(locked);
+        if (lockMaster) {
+            if (auto* p = parameters.getParameter(params::kOutput)) p->setValueNotifyingHost(prevOut);
+            if (auto* p = parameters.getParameter(params::kLimiterEnabled)) p->setValueNotifyingHost(prevLim);
+            if (auto* p = parameters.getParameter(params::kCeiling)) p->setValueNotifyingHost(prevCeil);
+        }
         restoredCustomState_.store(false);
         {
             const std::scoped_lock presetLock(userPresetMutex_);
@@ -551,7 +560,19 @@ bool OpenEdmKickProcessor::recallSound(const void* data, int sizeInBytes, bool l
     restoredCustomState_.store(
         !hasCurrentCatalog || static_cast<bool>(state.getProperty("programCustom", false)));
     if (forceCustom) restoredCustomState_.store(true);
+    const bool prevLock = extendedSettings_.rt.lockMasterSection;
+    const float prevDb = extendedSettings_.rt.masterVolumeDb;
+    const int prevLimMode = extendedSettings_.rt.limiterMode;
+    const float prevLimCeil = extendedSettings_.rt.limiterCeilingDb;
+    const float prevOut = prevLock && parameters.getParameter(params::kOutput) ? parameters.getParameter(params::kOutput)->getValue() : 0.0f;
+    const float prevLimOn = prevLock && parameters.getParameter(params::kLimiterEnabled) ? parameters.getParameter(params::kLimiterEnabled)->getValue() : 0.0f;
+    const float prevCeil = prevLock && parameters.getParameter(params::kCeiling) ? parameters.getParameter(params::kCeiling)->getValue() : 0.0f;
     parameters.replaceState(state);
+    if (prevLock) {
+        if (auto* p = parameters.getParameter(params::kOutput)) p->setValueNotifyingHost(prevOut);
+        if (auto* p = parameters.getParameter(params::kLimiterEnabled)) p->setValueNotifyingHost(prevLimOn);
+        if (auto* p = parameters.getParameter(params::kCeiling)) p->setValueNotifyingHost(prevCeil);
+    }
     routing_.restoreState(state, loadCompareSlots);
     {
         const std::scoped_lock lock(userPresetMutex_);
@@ -563,6 +584,12 @@ bool OpenEdmKickProcessor::recallSound(const void* data, int sizeInBytes, bool l
         if (loadCompareSlots) {
             if (auto* extXml = xml->getChildByName("OpenAMExtendedSettings")) {
                 extendedSettings_.fromXml(extXml);
+                if (prevLock) {
+                    extendedSettings_.rt.lockMasterSection = true;
+                    extendedSettings_.rt.masterVolumeDb = prevDb;
+                    extendedSettings_.rt.limiterMode = prevLimMode;
+                    extendedSettings_.rt.limiterCeilingDb = prevLimCeil;
+                }
                 syncRtSettingsFromExtended();
             }
             const auto sound = encodeTree(buildSoundTree());
@@ -966,6 +993,10 @@ void OpenEdmKickProcessor::initDefaultPatch() {
         for (auto* p : getParameters()) {
             if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*>(p)) {
                 if (routing_.isLocked(ranged->paramID)) continue;
+                if (extendedSettings_.rt.lockMasterSection
+                    && (ranged->paramID == params::kOutput || ranged->paramID == params::kLimiterEnabled
+                        || ranged->paramID == params::kCeiling))
+                    continue;
                 ranged->setValueNotifyingHost(ranged->getDefaultValue());
             }
         }
