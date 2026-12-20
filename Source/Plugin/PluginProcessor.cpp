@@ -36,7 +36,9 @@ OpenEdmKickProcessor::OpenEdmKickProcessor()
               raw(params::kCompRelease), raw(params::kCompMakeup), raw(params::kCompMix),
               raw(params::kReverbSize), raw(params::kReverbDecay), raw(params::kReverbDamp),
               raw(params::kReverbGate), raw(params::kReverbMix),
-              raw(params::kHighPass), raw(params::kLowPass), raw(params::kHighPassSyncEnabled),
+              raw(params::kHighPass), raw(params::kLowPass),
+              raw(params::kHighPassVelocity), raw(params::kLowPassVelocity),
+              raw(params::kHighPassSyncEnabled),
               raw(params::kHighPassSyncRate), raw(params::kLowPassSyncEnabled), raw(params::kLowPassSyncRate),
               raw(params::kOutput),
               raw(params::kLimiterEnabled), raw(params::kCeiling),
@@ -245,7 +247,9 @@ core::EngineSettings OpenEdmKickProcessor::currentEngineSettings() const noexcep
             values_.eqMidFreq->load(), values_.eqMidDb->load(),
             values_.eqHighFreq->load(), values_.eqHighDb->load()
         },
-        zeroLatencyMode_.load(std::memory_order_acquire)
+        zeroLatencyMode_.load(std::memory_order_acquire),
+        values_.highPassVelocity->load(),
+        values_.lowPassVelocity->load()
     };
     const int signature = choice(values_.timeSignature);
     settings.manualBpm = isOn(values_.clockSync) ? 0 : static_cast<double>(values_.tempoBpm->load());

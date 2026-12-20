@@ -299,7 +299,8 @@ static_assert(kProfiles.size() + std::size(kExpansion) == kFactoryProgramCount);
         { params::kEqLowFreq, params::eqNoteToHz(40) }, { params::kEqLowDb, 0.0f },
         { params::kEqMidFreq, params::eqNoteToHz(83) }, { params::kEqMidDb, 0.0f },
         { params::kEqHighFreq, params::eqNoteToHz(118) }, { params::kEqHighDb, 0.0f },
-        { params::kHighPass, 20.0f }, { params::kLowPass, 20000.0f }
+        { params::kHighPass, 20.0f }, { params::kLowPass, 20000.0f },
+        { params::kHighPassVelocity, 0.0f }, { params::kLowPassVelocity, 0.0f }
     };
     return { kick.name, std::move(values) };
 }

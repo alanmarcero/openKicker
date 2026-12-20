@@ -108,7 +108,7 @@ public:
 
 private:
     void timerCallback() override { refreshActivity(); }
-    [[nodiscard]] std::array<juce::Rectangle<int>, 4> sections() const;
+    [[nodiscard]] std::array<juce::Rectangle<int>, 5> sections() const;
     OpenEdmKickProcessor& processor_;
     bool advancedMode_ = false;
     Toggle reverseEnabled_, highPassMidi_, lowPassMidi_;
@@ -123,7 +123,9 @@ private:
     Knob compThresh_, compRatio_, compAttack_, compRelease_, compMakeup_, compMix_;
     Knob reverbSize_, reverbDecay_, reverbDamp_, reverbGate_, reverbMix_;
     Knob highPass_;
+    Knob highPassVel_;
     Knob lowPass_;
+    Knob lowPassVel_;
     Toggle highPassSync_;
     Choice highPassSyncRate_;
     Toggle lowPassSync_;

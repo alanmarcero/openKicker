@@ -454,23 +454,29 @@ EffectsPanel::EffectsPanel(OpenEdmKickProcessor& processor)
       reverbGate_(processor.parameters, params::kReverbGate, "Gate", theme::kViolet),
       reverbMix_(processor.parameters, params::kReverbMix, "Mix", theme::kViolet),
       highPass_(processor.parameters, params::kHighPass, "High pass", theme::kMint),
+      highPassVel_(processor.parameters, params::kHighPassVelocity, "High pass velocity", theme::kMint),
       lowPass_(processor.parameters, params::kLowPass, "Low pass", theme::kMint),
+      lowPassVel_(processor.parameters, params::kLowPassVelocity, "Low pass velocity", theme::kMint),
       highPassSync_(processor.parameters, params::kHighPassSyncEnabled, "High-pass sync", theme::kCoral),
       highPassSyncRate_(processor.parameters, params::kHighPassSyncRate, "High-pass rate", theme::kCoral),
       lowPassSync_(processor.parameters, params::kLowPassSyncEnabled, "Low-pass sync", theme::kViolet),
       lowPassSyncRate_(processor.parameters, params::kLowPassSyncRate, "Low-pass rate", theme::kViolet) {
-    std::ranges::for_each(std::array<juce::Component*, 25>{
+    std::ranges::for_each(std::array<juce::Component*, 27>{
         &reverseMode_, &reverseMix_, &clockSync_, &tempo_, &timeSig_,
         &distType_, &distDrive_, &distTone_, &distMix_,
         &compThresh_, &compRatio_, &compAttack_, &compRelease_, &compMakeup_, &compMix_,
         &reverbSize_, &reverbDecay_, &reverbDamp_, &reverbGate_, &reverbMix_,
-        &highPass_, &lowPass_, &highPassSyncRate_, &lowPassSyncRate_, &reverseEnabled_},
+        &highPass_, &highPassVel_, &lowPass_, &lowPassVel_, &highPassSyncRate_, &lowPassSyncRate_, &reverseEnabled_},
         [this](juce::Component* component) { addAndMakeVisible(component); });
     addChildComponent(highPassSync_);
     addChildComponent(lowPassSync_);
     std::ranges::for_each(std::array<juce::Component*, 5>{
         &highPassMidi_, &lowPassMidi_, &midiVolume_, &midiExpression_, &midiBrightness_},
         [this](juce::Component* component) { addAndMakeVisible(component); });
+    highPass_.setTooltip("Cut low frequencies with a 12 dB/oct high-pass filter. Off at 20 Hz.");
+    highPassVel_.setTooltip("Route MIDI velocity to the high-pass cutoff. Positive raises cutoff on hard hits; negative lowers cutoff on hard hits so soft hits thin out.");
+    lowPass_.setTooltip("Cut high frequencies with a 12 dB/oct low-pass filter. Off at 20 kHz.");
+    lowPassVel_.setTooltip("Route MIDI velocity to the low-pass cutoff. Positive opens brighter on hard hits; negative darkens hard hits.");
     setAdvancedMode(false);
     refreshActivity();
     startTimerHz(10);
@@ -501,7 +507,7 @@ void EffectsPanel::refreshActivity() {
 void EffectsPanel::setAdvancedMode(bool advanced) {
     advancedMode_ = advanced;
     setControlsVisible({ &distTone_, &compAttack_, &compRelease_, &compMakeup_,
-                         &reverbDamp_, &reverbGate_, &highPass_, &lowPass_ }, advanced);
+                         &reverbDamp_, &reverbGate_ }, advanced);
     highPassSyncRate_.setVisible(false);
     lowPassSyncRate_.setVisible(false);
     highPassMidi_.setVisible(false);
@@ -513,21 +519,23 @@ void EffectsPanel::setAdvancedMode(bool advanced) {
     repaint();
 }
 
-std::array<juce::Rectangle<int>, 4> EffectsPanel::sections() const {
+std::array<juce::Rectangle<int>, 5> EffectsPanel::sections() const {
     auto area = getLocalBounds();
-    const int row = (area.getHeight() - 3 * kCardGap) / 4;
+    const int row = (area.getHeight() - 4 * kCardGap) / 5;
     const auto reverse = area.removeFromTop(row);
     area.removeFromTop(kCardGap);
     const auto drive = area.removeFromTop(row);
     area.removeFromTop(kCardGap);
     const auto comp = area.removeFromTop(row);
-    return { reverse, drive, comp, area.withTrimmedTop(kCardGap) };
+    area.removeFromTop(kCardGap);
+    const auto reverb = area.removeFromTop(row);
+    return { reverse, drive, comp, reverb, area.withTrimmedTop(kCardGap) };
 }
 
 void EffectsPanel::paint(juce::Graphics& g) {
     const auto cards = sections();
-    const std::array<juce::String, 4> titles{"Reverse", "Drive", "Compressor", "Reverb & filters"};
-    const std::array<juce::Colour, 4> accents{theme::kViolet, theme::kCoral, theme::kMint, theme::kViolet};
+    const std::array<juce::String, 5> titles{"Reverse", "Drive", "Compressor", "Reverb", "Filters"};
+    const std::array<juce::Colour, 5> accents{theme::kViolet, theme::kCoral, theme::kMint, theme::kViolet, theme::kMint};
     std::ranges::for_each(std::views::iota(size_t{0}, cards.size()), [&](size_t i) {
         drawCard(g, cards[i], titles[i], accents[i]);
     });
@@ -542,11 +550,8 @@ void EffectsPanel::resized() {
                                   {&clockSync_, 1.0f}, {&tempo_, 1.0f}, {&timeSig_, 1.0f} }, 4);
     layoutRow(cards[1], { &distType_, &distDrive_, &distTone_, &distMix_ });
     layoutRow(cards[2], { &compThresh_, &compRatio_, &compMix_, &compAttack_, &compRelease_, &compMakeup_ });
-    if (!advancedMode_) {
-        layoutRow(cards[3], { &reverbSize_, &reverbDecay_, &reverbMix_ });
-        return;
-    }
-    layoutRow(cards[3], { &reverbSize_, &reverbDecay_, &reverbDamp_, &reverbGate_, &reverbMix_, &highPass_, &lowPass_ });
+    layoutRow(cards[3], { &reverbSize_, &reverbDecay_, &reverbDamp_, &reverbGate_, &reverbMix_ });
+    layoutRow(cards[4], { &highPass_, &highPassVel_, &lowPass_, &lowPassVel_ });
 }
 
 } // namespace openedmkick::ui
