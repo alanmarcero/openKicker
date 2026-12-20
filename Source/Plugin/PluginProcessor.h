@@ -215,6 +215,8 @@ private:
         std::atomic<float>* reverbMix;
         std::atomic<float>* highPass;
         std::atomic<float>* lowPass;
+        std::atomic<float>* highPassVelocity;
+        std::atomic<float>* lowPassVelocity;
         std::atomic<float>* highPassSyncEnabled;
         std::atomic<float>* highPassSyncRate;
         std::atomic<float>* lowPassSyncEnabled;

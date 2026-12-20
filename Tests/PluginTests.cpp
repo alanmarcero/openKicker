@@ -756,10 +756,10 @@ TEST_CASE("Sessions from the old factory catalog retain their sound as custom", 
 
 TEST_CASE("Factory sounds reset unlocked performance effects", "[plugin][presets]") {
     OpenEdmKickProcessor processor;
-    for (const char* id : {"reverse_on", "reverse_mode", "hp_sync_on", "lp_sync_on", "comp_mix", "reverb_mix"})
+    for (const char* id : {"reverse_on", "reverse_mode", "hp_sync_on", "lp_sync_on", "hp_vel", "lp_vel", "comp_mix", "reverb_mix"})
         setParam(processor, id, 1.0f);
     processor.setCurrentProgram(1);
-    for (const char* id : {"reverse_on", "reverse_mode", "hp_sync_on", "lp_sync_on", "comp_mix", "reverb_mix"}) {
+    for (const char* id : {"reverse_on", "reverse_mode", "hp_sync_on", "lp_sync_on", "hp_vel", "lp_vel", "comp_mix", "reverb_mix"}) {
         CAPTURE(id);
         REQUIRE_THAT(processor.parameters.getRawParameterValue(id)->load(), WithinAbs(0.0f, 0.001f));
     }
@@ -767,6 +767,63 @@ TEST_CASE("Factory sounds reset unlocked performance effects", "[plugin][presets
     processor.routing().setLocked("reverse_on", true);
     processor.setCurrentProgram(2);
     REQUIRE_THAT(processor.parameters.getRawParameterValue("reverse_on")->load(), WithinAbs(1.0f, 0.001f));
+}
+
+TEST_CASE("Filters and velocity assignments show on Effects in compact view and shape MIDI hits", "[plugin][filter][velocity]") {
+    juce::ScopedJuceInitialiser_GUI gui;
+    OpenEdmKickProcessor processor;
+    setParam(processor, openedmkick::params::kHighPassVelocity, -0.65f);
+    setParam(processor, openedmkick::params::kLowPassVelocity, 0.85f);
+    juce::MemoryBlock saved;
+    processor.getStateInformation(saved);
+    OpenEdmKickProcessor restored;
+    restored.setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
+    REQUIRE_THAT(restored.parameters.getRawParameterValue(openedmkick::params::kHighPassVelocity)->load(), WithinAbs(-0.65f, 0.01f));
+    REQUIRE_THAT(restored.parameters.getRawParameterValue(openedmkick::params::kLowPassVelocity)->load(), WithinAbs(0.85f, 0.01f));
+
+    std::unique_ptr<juce::AudioProcessorEditor> editor(processor.createEditor());
+    auto* native = dynamic_cast<OpenEdmKickEditor*>(editor.get());
+    REQUIRE(native != nullptr);
+    dynamic_cast<juce::Button*>(findId(*native, "page_fx"))->onClick();
+    const auto checkFiltersVisible = [&](bool advanced) {
+        native->setAdvancedView(advanced);
+        CHECK(findId(*native, "hp_cutoff")->isVisible());
+        CHECK(findId(*native, "hp_vel")->isVisible());
+        CHECK(findId(*native, "lp_cutoff")->isVisible());
+        CHECK(findId(*native, "lp_vel")->isVisible());
+    };
+    REQUIRE(findId(*native, "hp_cutoff") != nullptr);
+    REQUIRE(findId(*native, "hp_vel") != nullptr);
+    REQUIRE(findId(*native, "lp_cutoff") != nullptr);
+    REQUIRE(findId(*native, "lp_vel") != nullptr);
+    checkFiltersVisible(false);
+    checkFiltersVisible(true);
+
+    const auto highRatioFor = [](float lpVel, float velocity) {
+        OpenEdmKickProcessor hitProc;
+        hitProc.prepareToPlay(48000.0, 1024);
+        setParam(hitProc, openedmkick::params::kLimiterEnabled, 0.0f);
+        setParam(hitProc, openedmkick::params::kLowPassVelocity, lpVel);
+        juce::AudioBuffer<float> audio(2, 1024);
+        juce::MidiBuffer midi;
+        midi.addEvent(juce::MidiMessage::noteOn(1, 48, velocity), 0);
+        hitProc.processBlock(audio, midi);
+        const auto indices = std::views::iota(1, audio.getNumSamples());
+        const double total = std::accumulate(indices.begin(), indices.end(), 1.0e-12, [&](double acc, int i) {
+            const double sample = audio.getSample(0, i);
+            return acc + sample * sample;
+        });
+        const double edge = std::accumulate(indices.begin(), indices.end(), 0.0, [&](double acc, int i) {
+            const double delta = audio.getSample(0, i) - audio.getSample(0, i - 1);
+            return acc + delta * delta;
+        });
+        return edge / total;
+    };
+    const double softFiltered = highRatioFor(1.0f, 0.2f);
+    const double hardFiltered = highRatioFor(1.0f, 1.0f);
+    const double softDry = highRatioFor(0.0f, 0.2f);
+    CHECK(softFiltered < hardFiltered * 0.65);
+    CHECK(softFiltered < softDry * 0.65);
 }
 
 TEST_CASE("Factory trance one-shots have a defined attack, tuned sub and short tail", "[plugin][presets][audio]") {

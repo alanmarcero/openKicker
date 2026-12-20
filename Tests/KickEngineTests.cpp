@@ -81,6 +81,82 @@ TEST_CASE("Default high pass and low pass match an explicit bypass on a kick", "
 
 }
 
+TEST_CASE("Velocity assignment modulates high pass and low pass cutoffs", "[engine][filter][velocity]") {
+    const auto renderVelocityKick = [](float highPassHz, float lowPassHz, float highPassVel, float lowPassVel, float velocity, int midiNote = 36) {
+        core::KickEngine engine;
+        engine.prepare(48000.0);
+        core::EngineSettings settings{};
+        settings.effects.limiterEnabled = false;
+        settings.effects.highPassHz = highPassHz;
+        settings.effects.lowPassHz = lowPassHz;
+        settings.effects.highPassVelocity = highPassVel;
+        settings.effects.lowPassVelocity = lowPassVel;
+        settings.synth.decayMs = 380.0f;
+        const std::array<core::MidiTrigger, 1> trigger{ { { 0, midiNote, velocity, false } } };
+        std::vector<float> buffer(12000, 0.0f);
+        float* pointer = buffer.data();
+        engine.process(settings, { 128.0, 0.0, 4.0, true }, trigger, &pointer, 1, static_cast<int>(buffer.size()));
+        return buffer;
+    };
+    const auto totalEnergy = [](const std::vector<float>& samples) {
+        return std::max(1.0e-12, std::inner_product(samples.begin(), samples.end(), samples.begin(), 0.0));
+    };
+    const auto lowRatio = [&](const std::vector<float>& samples) { return slowEnergy(samples) / totalEnergy(samples); };
+    const auto highRatio = [&](const std::vector<float>& samples) { return edgeEnergy(samples) / totalEnergy(samples); };
+
+    const auto drySoft = renderVelocityKick(20.0f, 20000.0f, 0.0f, 0.0f, 0.2f);
+    const auto dryHard = renderVelocityKick(20.0f, 20000.0f, 0.0f, 0.0f, 1.0f);
+
+    const auto hpPosSoft = renderVelocityKick(20.0f, 20000.0f, 1.0f, 0.0f, 0.2f);
+    const auto hpPosHard = renderVelocityKick(20.0f, 20000.0f, 1.0f, 0.0f, 1.0f);
+    REQUIRE(lowRatio(hpPosHard) < lowRatio(hpPosSoft) * 0.2);
+
+    const auto hpNegSoft = renderVelocityKick(20.0f, 20000.0f, -1.0f, 0.0f, 0.2f);
+    const auto hpNegHard = renderVelocityKick(20.0f, 20000.0f, -1.0f, 0.0f, 1.0f);
+    REQUIRE(lowRatio(hpNegSoft) < lowRatio(hpNegHard) * 0.2);
+    REQUIRE(hpNegHard == dryHard);
+
+    const auto hpMidNegSoft = renderVelocityKick(500.0f, 20000.0f, -1.0f, 0.0f, 0.2f);
+    const auto hpMidNegHard = renderVelocityKick(500.0f, 20000.0f, -1.0f, 0.0f, 1.0f);
+    REQUIRE(lowRatio(hpMidNegSoft) < lowRatio(hpMidNegHard) * 0.6);
+
+    const auto hpMaxPosSoft = renderVelocityKick(8000.0f, 20000.0f, 1.0f, 0.0f, 0.2f);
+    const auto hpMaxPosHard = renderVelocityKick(8000.0f, 20000.0f, 1.0f, 0.0f, 1.0f);
+    REQUIRE(lowRatio(hpMaxPosHard) < lowRatio(hpMaxPosSoft) * 0.2);
+
+    const auto lpPosSoft = renderVelocityKick(20.0f, 20000.0f, 0.0f, 1.0f, 0.2f, 60);
+    const auto lpPosHard = renderVelocityKick(20.0f, 20000.0f, 0.0f, 1.0f, 1.0f, 60);
+    REQUIRE(highRatio(lpPosSoft) < highRatio(lpPosHard) * 0.5);
+    REQUIRE(lpPosHard == renderVelocityKick(20.0f, 20000.0f, 0.0f, 0.0f, 1.0f, 60));
+
+    const auto lpNegSoft = renderVelocityKick(20.0f, 20000.0f, 0.0f, -1.0f, 0.2f, 60);
+    const auto lpNegHard = renderVelocityKick(20.0f, 20000.0f, 0.0f, -1.0f, 1.0f, 60);
+    REQUIRE(highRatio(lpNegHard) < highRatio(lpNegSoft) * 0.5);
+
+    const auto lpMidPosSoft = renderVelocityKick(20.0f, 800.0f, 0.0f, 1.0f, 0.2f, 60);
+    const auto lpMidPosHard = renderVelocityKick(20.0f, 800.0f, 0.0f, 1.0f, 1.0f, 60);
+    REQUIRE(highRatio(lpMidPosSoft) < highRatio(lpMidPosHard) * 0.7);
+    REQUIRE(lowRatio(lpPosSoft) > lowRatio(renderVelocityKick(20.0f, 20000.0f, 0.0f, 0.0f, 0.2f, 60)) * 0.5);
+    REQUIRE(lowRatio(drySoft) > 0.5);
+
+    // Ensure switching from a hard note to a soft note snaps immediately instead of lagging through 12 ms smoothing.
+    core::KickEngine consecutive;
+    consecutive.prepare(48000.0);
+    core::EngineSettings snapSettings{};
+    snapSettings.effects.limiterEnabled = false;
+    snapSettings.effects.highPassVelocity = -1.0f;
+    std::vector<float> firstHit(4096, 0.0f);
+    std::vector<float> secondHit(256, 0.0f);
+    float* firstPtr = firstHit.data();
+    float* secondPtr = secondHit.data();
+    const std::array<core::MidiTrigger, 1> hardTrigger{ { { 0, 36, 1.0f, false } } };
+    const std::array<core::MidiTrigger, 1> softTrigger{ { { 0, 36, 0.2f, false } } };
+    consecutive.process(snapSettings, { 128.0, 0.0, 4.0, true }, hardTrigger, &firstPtr, 1, static_cast<int>(firstHit.size()));
+    consecutive.process(snapSettings, { 128.0, 0.1, 4.0, true }, softTrigger, &secondPtr, 1, static_cast<int>(secondHit.size()));
+    const std::vector<float> unmodulatedHead(drySoft.begin(), drySoft.begin() + 256);
+    REQUIRE(lowRatio(secondHit) < lowRatio(unmodulatedHead) * 0.4);
+}
+
 TEST_CASE("MIDI note-on follows the exact note and octave", "[engine][midi]") {
     REQUIRE_THAT(core::noteFrequencyHz(69), WithinAbs(440.0f, 0.001f));
     REQUIRE_THAT(core::noteFrequencyHz(57), WithinAbs(220.0f, 0.001f));

@@ -268,6 +268,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout() {
     addFloat(layout, kBodyDetail, "Body Detail", { 0.0f, 1.0f }, 0.5f, kFormatPercent, 8);
     addFloat(layout, kSubTailMs, "Sub Tail", { 0.0f, 1500.0f }, 0.0f, kFormatMs, 8);
     addBool(layout, kMonoMode, "Mono Mode", false, 9);
+    addFloat(layout, kHighPassVelocity, "High Pass Velocity", { -1.0f, 1.0f, 0.01f }, 0.0f, kFormatBipolar, 10);
+    addFloat(layout, kLowPassVelocity, "Low Pass Velocity", { -1.0f, 1.0f, 0.01f }, 0.0f, kFormatBipolar, 10);
     return layout;
 }
 

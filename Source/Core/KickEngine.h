@@ -69,6 +69,8 @@ struct EffectSettings {
     float stereoWidth = 0.0f;
     ThreeBandEqSettings eq{};
     bool zeroLatencyLimiter = false;
+    float highPassVelocity = 0.0f;
+    float lowPassVelocity = 0.0f;
 };
 
 struct EngineSettings {
@@ -206,6 +208,7 @@ private:
     std::array<ThiranSchroederStage, 4> widthAllpass_{};
     float smoothedHighPassHz_ = ToneFilter::kHighPassBypassHz;
     float smoothedLowPassHz_ = ToneFilter::kLowPassBypassHz;
+    float lastVelocity_ = 1.0f;
     float toneSmooth_ = 0.0f;
     bool toneSnap_ = true;
     float midiVolume_ = 1.0f;

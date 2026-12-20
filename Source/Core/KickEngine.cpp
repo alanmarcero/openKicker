@@ -78,6 +78,7 @@ void KickEngine::reset() noexcept {
     std::ranges::for_each(widthAllpass_, [](ThiranSchroederStage& stage) { stage.reset(); });
     smoothedHighPassHz_ = ToneFilter::kHighPassBypassHz;
     smoothedLowPassHz_ = ToneFilter::kLowPassBypassHz;
+    lastVelocity_ = 1.0f;
     toneSnap_ = true;
     midiVolume_ = midiExpression_ = midiBrightness_ = 1.0f;
     reverseCcEnabled_ = highPassCcEnabled_ = lowPassCcEnabled_ = false;
@@ -199,6 +200,9 @@ void KickEngine::triggerNote(
     bool reverseCue, int onlyLayer, int midiChannel) noexcept {
     synchronizePlaybackMode(settings.synth.ampEnabled, settings.monoMode);
     velocity = unit(velocity);
+    lastVelocity_ = velocity;
+    if (std::abs(settings.effects.highPassVelocity) > 0.001f || std::abs(settings.effects.lowPassVelocity) > 0.001f)
+        toneSnap_ = true;
     KickSettings voiceSettings = settings.synth;
     voiceSettings.ampEnabled = voiceSettings.ampEnabled && midiChannel > 0;
     size_t voiceSlot = 0;
@@ -525,10 +529,31 @@ void KickEngine::process(
         };
         const float hpBase = settings.effects.highPassHz;
         const float lpBase = settings.effects.lowPassHz;
-        const float hpCeiling = hpBase > ToneFilter::kHighPassBypassHz + 0.5f ? hpBase : ToneFilter::kHighPassSweepTopHz;
-        const float lpFloor = lpBase < ToneFilter::kLowPassBypassHz - 1.0f ? lpBase : ToneFilter::kLowPassSweepFloorHz;
-        float highPassTarget = hpBase;
-        float lowPassTarget = lpBase;
+        const auto velocityCutoff = [&](float baseHz, float minHz, float maxHz, float amount) noexcept {
+            if (!std::isfinite(baseHz) || !std::isfinite(amount) || std::abs(amount) <= 0.001f) return baseHz;
+            const float clamped = std::clamp(baseHz, minHz, maxHz);
+            const float depth = std::clamp(std::abs(amount), 0.0f, 1.0f);
+            if (amount > 0.0f) {
+                const bool moveUp = clamped < maxHz - 1.0f;
+                const float target = moveUp ? maxHz : minHz;
+                const float weight = (moveUp ? lastVelocity_ : 1.0f - lastVelocity_) * depth;
+                return std::exp(std::lerp(std::log(clamped), std::log(target), weight));
+            }
+            const bool moveDown = clamped > minHz + 1.0f;
+            const float target = moveDown ? minHz : maxHz;
+            const float weight = (moveDown ? lastVelocity_ : 1.0f - lastVelocity_) * depth;
+            return std::exp(std::lerp(std::log(clamped), std::log(target), weight));
+        };
+        const float lpVelFloor = lpBase > ToneFilter::kLowPassSweepFloorHz + 1.0f
+            ? ToneFilter::kLowPassSweepFloorHz : 40.0f;
+        float highPassTarget = velocityCutoff(hpBase, ToneFilter::kHighPassBypassHz,
+            ToneFilter::kHighPassSweepTopHz, settings.effects.highPassVelocity);
+        float lowPassTarget = velocityCutoff(lpBase, lpVelFloor,
+            ToneFilter::kLowPassBypassHz, settings.effects.lowPassVelocity);
+        const float hpCeiling = highPassTarget > ToneFilter::kHighPassBypassHz + 0.5f
+            ? highPassTarget : ToneFilter::kHighPassSweepTopHz;
+        const float lpFloor = lowPassTarget < ToneFilter::kLowPassBypassHz - 1.0f
+            ? lowPassTarget : ToneFilter::kLowPassSweepFloorHz;
         if (highPassSync)
             highPassTarget = ToneFilter::kHighPassBypassHz + syncMotion(settings.effects.highPassSyncDivision)
                 * (hpCeiling - ToneFilter::kHighPassBypassHz);
