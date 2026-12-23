@@ -75,7 +75,7 @@ done < <(find "$DL_DIR" -type f \( -name '*.zip' -o -name '*.tar.gz' -o -name '*
 # Preserve legacy openKicker-* archive filenames on public releases without duplicating CI uploads
 for f in "$PKG_DIR"/openEDMKick-*.zip; do
   [ -e "$f" ] || continue
-  alias="${f/\/openEDMKick-/\/openKicker-}"
+  alias="$PKG_DIR/$(basename "$f" | sed 's/^openEDMKick-/openKicker-/')"
   [ -e "$alias" ] || cp "$f" "$alias"
 done
 
