@@ -1,6 +1,6 @@
 # openKicker
 
-Tuned kick drum and layered percussion synthesizer plugin with 12 body models, four voice layers, a 4-scene pattern sequencer, beat-synced glitch effects, and 112 factory presets.
+Tuned kick drum synthesizer plugin with 12 body models, two-stage pitch dive, transient click shaping, dual-collar note-snapped 3-band EQ, drive/compression/gated-reverb/filter/reverse effects, and 112 factory presets.
 
 [Download latest release](https://github.com/alanmarcero/openKicker-releases/releases/latest) | [Install with OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager-releases/releases/latest) | [All plugins](https://alanmarcero.com/plugins)
 
@@ -8,40 +8,20 @@ Tuned kick drum and layered percussion synthesizer plugin with 12 body models, f
 
 ## Features
 
-- Tuned kick synthesis following MIDI note pitch and velocity, with Pitch dive (range, time, key tracking), Body & sub (sub level, knock boost, harmonics), Transient (Beater, Tick, Wood, Snap, or custom short WAV click sample stored in project state), One-shot tail (hold and decay), and live millisecond waveform display.
-- Twelve body synthesis models: six primary models (Classic, Resonant, FM, Wave morph, Membrane, Analog blend) plus six extended models under More models (Wavetable, Cross FM, Coupled head, Twin-T, Modal drum, and 808/909 mix). Advanced controls expose body color, detail, fold, damping, and separate sub tail decay. See [kick synthesis research](docs/kick-techniques.md) for model notes.
-- Hold MIDI notes mode turns openKicker into a pitched synthesizer with Attack, Decay, Sustain, and Release envelopes and Mono mode toggle, while Audition C2 and the internal pattern sequencer continue triggering one-shots.
-- Output stage with dual-layer 3-band EQ (+/-12 dB gain with note-snapped frequency collars), Top width, Output gain, Ceiling, Limiter, Bypass, and Output peak meter.
-- Four drum layers (A-D) configurable as Kick, Snare, Clap, or Hat voices with per-layer pitch, decay, high-pass/low-pass filters, pan, solo, polarity invert, velocity curve/timbre response, and MIDI key/velocity zones.
-- Four-scene pattern sequencer (A-D) with shared ALL lane and per-layer lanes, up to 8 ratchets per step, host tempo/playhead sync or internal clock, and 28 built-in trance fill presets.
-- Beat-synced Effects page with Reverse, Bitcrusher, Stutter, Gate, Filter pump, and High-pass/Low-pass sweeps, plus built-in MIDI CC bindings (CC 7 volume, CC 11 expression, CC 20 reverse, CC 21/22 filter sweeps, CC 74 brightness, CC 120 all sound off, CC 121 reset) and right-click MIDI CC learning for parameters and button actions.
-- 112 factory presets across 13 styles (Uplifting, Rolling, Progressive, Psy, Tech, Classic, House, Garage, Breaks, Electro, Dub, Minimal, and Hard Dance), plus Drag hit WAV export, Undo/Redo, A/B comparison slots, per-section and per-parameter locks, and user preset storage in `Documents/Alan Marcero/openEDMKick/Presets`. Older `openEDMKick` sessions recall their saved sound.
-
-## Screenshots
-
-Held-note ADSR synthesizer mode:
-
-![openKicker held-note MIDI envelope controls](assets/openKicker-held.png)
-
-Drum layers A-D mixer, filters, response, and MIDI zones:
-
-![openKicker layers mixer and MIDI zone controls](assets/openKicker-layers.png)
-
-Four-scene pattern sequencer with per-layer lanes and step ratchets:
-
-![openKicker pattern sequencer lanes](assets/openKicker-pattern.png)
-
-Effects page with beat-synced reverse, bitcrusher, stutter, gate, pump, and MIDI CC bindings:
-
-![openKicker effects and MIDI CC controls](assets/openKicker-fx.png)
+- **Tuned Kick Synthesis (`Kick` page):** Tracks incoming MIDI pitch and velocity with **Pitch dive** (dive range, dive time, key tracking, plus advanced sweep curve and snap range/time), **Body & sub** (sub level, knock boost/frequency, harmonics, tone filter, sub octave, start phase), **Transient** (`Beater`, `Tick`, `Wood`, `Snap`, or a dropped custom short WAV click sample with level, tone, length, and punch), **One-shot tail** (attack, hold, decay, decay curve, sub tail, low cut), and a live 200 ms waveform display.
+- **12 Body Models:** Six primary models (`Classic`, `Resonant`, `FM`, `Wave morph`, `Membrane`, `Analog blend`) plus six extended models under `More models` (`Wavetable`, `Cross FM`, `Coupled head`, `Twin-T`, `Modal drum`, `808/909 mix`), with `Advanced controls` exposing body color, detail, fold, and damping. See [kick synthesis research](docs/kick-techniques.md) for model notes.
+- **Held-Note Synth & Mono Mode:** Enabling **Hold MIDI notes** replaces the one-shot tail with an Attack, Decay, Sustain, and Release synthesizer envelope, paired with a **Mono mode** toggle to prevent low-end voice stacking while `Audition C2` continues triggering reference hits.
+- **Output Stage & Note-Snapped EQ:** Dual-layer 3-band EQ (`Low EQ`, `Mid EQ`, `High EQ`, `+/-12 dB` with chromatic note-snapped frequency collars), `Top width`, `Output` gain, `Ceiling`, lookahead brickwall `Limiter` (switchable to 0-sample **Zero-Latency** mode in `Setup`), and peak hold meter.
+- **Effects & Performance MIDI (`Effects` page):** Multi-mode distortion/drive, parallel compressor, gated stereo reverb, high-pass and low-pass filters with per-filter **velocity assignment** and optional host-tempo sync sweeps, host-synced reverse swell, and performance MIDI activations (`CC 7` volume, `CC 11` expression, `CC 20` reverse, `CC 21/22` HP/LP filter sweeps, `CC 74` brightness, `CC 120/123` panic, `CC 121` reset, pitch bend, and sustain).
+- **112 Presets & Studio Suite:** 112 factory kicks across 13 styles (Uplifting, Rolling, Progressive, Psy, Tech, Classic, House, Garage, Breaks, Electro, Dub, Minimal, and Hard Dance), searchable preset browser and multi-bank `Library` overlay, `Setup` / Extended Settings, `Drag hit` WAV export, Undo/Redo, A/B compare, right-click / Alt-click `Lock Param` / `MIDI CC` / `Value` menus on every control and action button, and backward-compatible recall of `openEDMKick` sessions.
 
 ## Formats and platforms
 
 | Platform | CMake targets | Prebuilt GitHub release |
 | --- | --- | --- |
-| Windows x64 | VST3, LV2, Standalone | `openKicker-Windows.zip` (plus legacy `openEDMKick-Windows.zip` alias) |
-| macOS 11+ | VST3, Audio Unit (AU), LV2, Standalone | Build from source |
-| Linux | VST3, LV2, Standalone | Build from source |
+| Windows x64 | VST3, CLAP, LV2, Standalone | `openKicker-Windows.zip` (plus legacy `openEDMKick-Windows.zip` alias) |
+| macOS 11+ | VST3, Audio Unit (AU), CLAP, LV2, Standalone | Build from source |
+| Linux | VST3, CLAP, LV2, Standalone | Build from source |
 
 All plugins in this suite are in beta. macOS and Linux release builds are not kept up to date yet, so the Windows x64 build is the current prebuilt download. Features and UI layouts can change between releases.
 
