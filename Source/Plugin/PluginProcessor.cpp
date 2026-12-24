@@ -582,6 +582,10 @@ bool OpenEdmKickProcessor::recallSound(const void* data, int sizeInBytes, bool l
         if (auto* p = parameters.getParameter(params::kLimiterEnabled)) p->setValueNotifyingHost(prevLimOn);
         if (auto* p = parameters.getParameter(params::kCeiling)) p->setValueNotifyingHost(prevCeil);
     }
+    // replaceState skips a bool whose raw value rounds to the restored value.
+    std::ranges::for_each(getParameters(), [](juce::AudioProcessorParameter* parameter) {
+        if (auto* toggle = dynamic_cast<juce::AudioParameterBool*>(parameter)) parameter->setValue(toggle->get() ? 1.0f : 0.0f);
+    });
     routing_.restoreState(state, loadCompareSlots);
     {
         const std::scoped_lock lock(userPresetMutex_);
