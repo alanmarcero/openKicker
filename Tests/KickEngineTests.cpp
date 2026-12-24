@@ -640,3 +640,26 @@ TEST_CASE("Mono mode never stacks held or consecutive kick voices", "[engine][mo
 }
 
 
+
+TEST_CASE("Synced reverse hits play while the host is stopped and end when it stops", "[engine][effects]") {
+    core::KickEngine engine;
+    engine.prepare(48000.0);
+    core::EngineSettings settings{};
+    settings.effects.reverseMode = core::ReverseSyncMode::BeatEnd;
+    const std::array<core::MidiTrigger, 1> trigger{ { { 0, 36, 1.0f, false } } };
+    const core::Transport stopped{ 120.0, std::nullopt, 4.0, false };
+    std::array<float, 512> block{};
+    float* channel = block.data();
+    engine.process(settings, stopped, trigger, &channel, 1, 512);
+    float peak = 0.0f;
+    for (int index = 0; index < 46; ++index) {
+        engine.process(settings, stopped, {}, &channel, 1, 512);
+        for (const float value : block) peak = std::max(peak, std::abs(value));
+    }
+    CHECK(peak > 0.1f);
+
+    engine.process(settings, { 120.0, 4.0, 4.0, true }, trigger, &channel, 1, 512);
+    REQUIRE(engine.isVoiceReversing());
+    engine.process(settings, stopped, {}, &channel, 1, 512);
+    CHECK_FALSE(engine.isVoiceReversing());
+}
