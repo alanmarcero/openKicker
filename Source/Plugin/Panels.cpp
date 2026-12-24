@@ -77,6 +77,7 @@ void KickWaveformView::timerCallback() {
     std::ranges::transform(sources_, std::back_inserter(inputs), [](const std::atomic<float>* source) { return source->load(); });
     inputs.push_back(static_cast<float>(processor_.currentMidiNote()));
     inputs.push_back(processor_.lastVelocity());
+    inputs.push_back(processor_.displayBpm.load());
     if (inputs == renderedInputs_) return;
     renderedInputs_ = std::move(inputs);
     processor_.renderCurrentHit(hit_);
