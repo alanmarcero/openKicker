@@ -324,6 +324,9 @@ void KickEngine::process(
     int nextMidiSample = midiEvents.empty() ? numSamples : eventOffset(midiEvents.front());
     int nextCcSample = controlChanges.empty() ? numSamples : controlChanges.front().sampleOffset;
     int nextNoteSample = midiTriggers.empty() ? numSamples : midiTriggers.front().sampleOffset;
+    // A host stop cancels reverses. While stopped, the internal clock runs them.
+    const bool hostStopped = hostWasPlaying_ && !transport.isPlaying && settings.manualBpm <= 0;
+    hostWasPlaying_ = transport.isPlaying;
 
     for (int sample = 0; sample < numSamples; ++sample) {
         double bpm = settings.manualBpm > 0 ? safeTempo(settings.manualBpm) : hostBpm;
@@ -337,7 +340,7 @@ void KickEngine::process(
         const double seekTolerance = std::max(1.0e-7, expectedPpqStep * 0.5);
         const bool seekedBack = hasLastPpq_ && ppq + 1.0e-7 < lastSamplePpq_;
         const bool seekedForward = hasLastPpq_ && ppq > lastSamplePpq_ + expectedPpqStep + seekTolerance;
-        if (reverseArmed_ && ((!transport.isPlaying && settings.manualBpm <= 0) || seekedBack || seekedForward || ppq >= reverseEndPpq_)) {
+        if (reverseArmed_ && ((hostStopped && sample == 0) || seekedBack || seekedForward || ppq >= reverseEndPpq_)) {
             std::ranges::for_each(reverseVoices_, [](KickVoice& voice) { voice.reset(); });
             reverseArmed_ = false;
         }
@@ -643,7 +646,7 @@ void KickEngine::process(
         if (numChannels > 1) peak = std::max(peak, std::abs(channels[1][sample]));
     }
 
-    if (transport.isPlaying || settings.manualBpm > 0) fallbackPpq_ = ppqCursor;
+    fallbackPpq_ = ppqCursor;
     currentPeak_ = peak;
 }
 

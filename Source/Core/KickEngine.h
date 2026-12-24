@@ -219,6 +219,7 @@ private:
     bool lowPassCcEnabled_ = false;
     uint32_t triggerSerial_ = 0;
     bool reverseArmed_ = false;
+    bool hostWasPlaying_ = false;
     double reverseStartPpq_ = 0.0;
     double reverseEndPpq_ = 0.0;
     double lastSamplePpq_ = 0.0;
