@@ -370,8 +370,14 @@ void OpenEdmKickEditor::toggleExtendedSettings() {
             processor_.extendedSettings().saveDefaults("openEDMKick");
         };
         cb.onClose = [this] { resized(); };
+        // Hide the controls whose settings openKicker does not read.
+        const suite::ExtendedSettingsCapabilities caps{ .showQuality = false, .showSafetyBuffer = false,
+            .showTurboMidi = false, .showMulticore = false, .showOpenGl = false, .showAftertouch = false,
+            .showMpe = false, .showMacros = false, .showVoiceControls = false, .showVoiceSpread = false,
+            .showAuthenticDac = false, .showScrollWheel = false, .showTooltips = false, .showKeyboard = false,
+            .showPostFxTab = false };
         settingsDialog_ = std::make_unique<suite::ExtendedSettingsDialog>(
-            processor_.extendedSettings(), nullptr, &processor_.mtsClient(), hw, std::move(cb), "openKicker");
+            processor_.extendedSettings(), nullptr, &processor_.mtsClient(), hw, std::move(cb), "openKicker", caps);
         settingsDialog_->setComponentID("extendedSettingsOverlay");
         addChildComponent(*settingsDialog_);
     }
