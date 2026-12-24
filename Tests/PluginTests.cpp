@@ -1736,3 +1736,39 @@ TEST_CASE("MIDI playback toggles remain clearly sized in compact and advanced vi
     checkToggles();
     delete editor;
 }
+
+TEST_CASE("A mono output records the hit on both WAV channels", "[plugin][record]") {
+    OpenEdmKickProcessor processor;
+    juce::AudioProcessor::BusesLayout mono;
+    mono.outputBuses.add(juce::AudioChannelSet::mono());
+    REQUIRE(processor.setBusesLayout(mono));
+    processor.prepareToPlay(48000.0, 512);
+    const auto file = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                          .getChildFile("openkicker-mono-record-" + juce::String(juce::Time::currentTimeMillis()) + ".wav");
+    auto& bridge = suite::StandaloneAudioBridge::instance();
+    REQUIRE(bridge.startRecordingWav(file, 48000.0, 2));
+
+    juce::AudioBuffer<float> audio(1, 512);
+    juce::MidiBuffer midi;
+    midi.addEvent(juce::MidiMessage::noteOn(1, 36, 1.0f), 0);
+    processor.processBlock(audio, midi);
+    bridge.stopRecordingWav();
+
+    std::unique_ptr<juce::AudioFormatReader> reader(juce::WavAudioFormat().createReaderFor(file.createInputStream().release(), true));
+    REQUIRE(reader != nullptr);
+    REQUIRE(reader->numChannels == 2);
+    REQUIRE(reader->lengthInSamples == 512);
+    juce::AudioBuffer<float> recorded(2, 512);
+    reader->read(&recorded, 0, 512, 0, true, true);
+    REQUIRE(audio.getMagnitude(0, 0, 512) > 0.01f);
+    const auto largestError = [&](int channel) {
+        float error = 0.0f;
+        for (int sample = 0; sample < 512; ++sample)
+            error = std::max(error, std::abs(recorded.getSample(channel, sample) - audio.getSample(0, sample)));
+        return error;
+    };
+    CHECK(largestError(0) < 1.0e-5f);
+    CHECK(largestError(1) < 1.0e-5f);
+    reader.reset();
+    file.deleteFile();
+}

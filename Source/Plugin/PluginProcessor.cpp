@@ -399,7 +399,9 @@ void OpenEdmKickProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::
     if (buffer.getNumChannels() > 0 && buffer.getNumSamples() > 0) {
         float* right = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : nullptr;
         bridge.mixMetronomeIfEnabled(buffer.getWritePointer(0), right, buffer.getNumSamples(), preparedRate_);
-        bridge.tapAudioBlock(buffer.getArrayOfReadPointers(), buffer.getNumChannels(), buffer.getNumSamples());
+        // The recorder reads two channels, so mono sends its channel twice.
+        const float* recorded[] = { buffer.getReadPointer(0), right != nullptr ? right : buffer.getReadPointer(0) };
+        bridge.tapAudioBlock(recorded, 2, buffer.getNumSamples());
     }
     displayTailSeconds_.store(engine_.remainingTailSeconds());
     // The editor takes the peak with exchange, so keep the highest block peak until it reads.
