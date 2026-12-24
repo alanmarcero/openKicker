@@ -203,9 +203,11 @@ class GatedReverb {
 public:
     void prepare(double sampleRate) noexcept;
     void reset() noexcept;
+    void triggerGate() noexcept;
     void process(float& left, float& right, float size, float decayMs, float damp, float gateMs, float mix) noexcept;
 
 private:
+    static constexpr float kGateReleaseMs = 14.0f;
     struct Comb {
         std::vector<float> buffer;
         size_t index = 0;

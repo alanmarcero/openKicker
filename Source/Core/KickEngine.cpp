@@ -201,6 +201,7 @@ void KickEngine::triggerNote(
     synchronizePlaybackMode(settings.synth.ampEnabled, settings.monoMode);
     velocity = unit(velocity);
     lastVelocity_ = velocity;
+    reverb_.triggerGate();
     if (std::abs(settings.effects.highPassVelocity) > 0.001f || std::abs(settings.effects.lowPassVelocity) > 0.001f)
         toneSnap_ = true;
     KickSettings voiceSettings = settings.synth;

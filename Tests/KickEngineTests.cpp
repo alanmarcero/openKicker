@@ -683,3 +683,36 @@ TEST_CASE("Synced reverse hits play while the host is stopped and end when it st
     engine.process(settings, stopped, {}, &channel, 1, 512);
     CHECK_FALSE(engine.isVoiceReversing());
 }
+
+TEST_CASE("The reverb gate opens again on every hit", "[engine][effects]") {
+    // Hits at 0 s and 1 s, 48 kHz mono. The reverb part is the difference from a render without reverb.
+    const auto render = [](float reverbMix) {
+        core::KickEngine engine;
+        engine.prepare(48000.0);
+        core::EngineSettings settings{};
+        settings.effects.reverbGateMs = 200.0f;
+        settings.effects.reverbMix = reverbMix;
+        const std::array<core::MidiTrigger, 1> hit{ { { 0, 36, 1.0f, false } } };
+        std::vector<float> output;
+        std::array<float, 480> block{};
+        float* channel = block.data();
+        for (int index = 0; index < 200; ++index) {
+            const bool onBeat = index == 0 || index == 100;
+            engine.process(settings, core::Transport{}, onBeat ? std::span<const core::MidiTrigger>(hit)
+                                                               : std::span<const core::MidiTrigger>(), &channel, 1, 480);
+            output.insert(output.end(), block.begin(), block.end());
+        }
+        return output;
+    };
+    const auto dry = render(0.0f);
+    const auto wet = render(0.5f);
+    const auto reverbEnergy = [&](size_t start) {
+        double energy = 0.0;
+        for (size_t index = start; index < start + 24000; ++index)
+            energy += std::pow(static_cast<double>(wet[index]) - dry[index], 2.0);
+        return energy;
+    };
+    const double first = reverbEnergy(0);
+    REQUIRE(first > 1.0e-3);
+    CHECK_THAT(reverbEnergy(48000) / first, WithinAbs(1.0, 0.05));
+}
