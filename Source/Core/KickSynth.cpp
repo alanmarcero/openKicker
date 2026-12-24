@@ -240,10 +240,11 @@ void KickVoice::startReverse(const KickSettings& settings, int midiNote, float v
     const double savedHostRate = hostRate_;
     const int savedFactor = decimator_.factor();
     if (savedHostRate > 48000.0) {
-        const double fastCacheRate = savedHostRate >= 96000.0 ? 16000.0 : 32000.0;
-        hostRate_ = fastCacheRate;
+        // The cache is sized for 48 kHz. Render it at 48 kHz without oversampling: this keeps the content up to 24 kHz
+        // and costs a quarter of the 4x render at a 48 kHz host.
+        hostRate_ = 48000.0;
         decimator_.prepare(1);
-        osRate_ = fastCacheRate;
+        osRate_ = 48000.0;
     }
 
     KickSettings forwardSettings = settings;
