@@ -695,7 +695,7 @@ TEST_CASE("A session with several extended settings blocks loads the newest", "[
     auto* older = new juce::XmlElement(*newer);
     older->setAttribute("midiChannelFilter", 3);
     newer->setAttribute("midiChannelFilter", 7);
-    xml->insertChildElement(older, xml->getIndexOfChildElement(newer));
+    xml->insertChildElement(older, 0);
     juce::MemoryBlock twoBlocks;
     juce::AudioProcessor::copyXmlToBinary(*xml, twoBlocks);
 
