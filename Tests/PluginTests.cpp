@@ -220,6 +220,7 @@ TEST_CASE("Host Sync renders the Drag hit at the host tempo", "[plugin][clock]")
     synced.setPlayHead(nullptr);
 
     OpenEdmKickProcessor manual;
+    setParam(manual, "clock_sync", 0.0f);
     setParam(manual, "tempo_bpm", 140.0f);
     setParam(manual, "reverse_on", 1.0f);
     juce::AudioBuffer<float> fromHost;
