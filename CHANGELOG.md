@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.13.1
+
+- Moves the high-pass and low-pass filters to their own `Filters` card on the `Effects` page, shown without `Advanced controls`, and adds `High pass velocity` and `Low pass velocity` controls that move each cutoff with MIDI velocity.
+- Adds an app icon to the Windows and macOS builds.
+- Fixes the Windows build by defining `NOMINMAX` and `NOGDI` before `windows.h`.
+
 ## v3.13.0
 
 - Upgrades with zero-latency PDC, MIDI completeness, shared commercial suite, and CLAP plugin format.
