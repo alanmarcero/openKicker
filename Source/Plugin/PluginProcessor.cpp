@@ -741,7 +741,9 @@ bool OpenEdmKickProcessor::renderCurrentHit(juce::AudioBuffer<float>& destinatio
     engine.prepare(rate);
     auto settings = currentEngineSettings();
     settings.autoEnabled = false;
-    const double bpm = std::clamp(static_cast<double>(values_.tempoBpm->load()), 40.0, 240.0);
+    // With Host Sync on, the live engine plays at the host tempo, so render at the last tempo it used.
+    const float tempo = values_.clockSync->load() > 0.5f ? displayBpm.load() : values_.tempoBpm->load();
+    const double bpm = std::clamp(static_cast<double>(tempo), 40.0, 240.0);
     const int signature = std::clamp(static_cast<int>(values_.timeSignature->load()), 0,
                                      static_cast<int>(params::kTimeSignatures.size()) - 1);
     const double beats = params::beatsPerBarForSignature(signature);

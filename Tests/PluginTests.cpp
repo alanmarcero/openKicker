@@ -204,6 +204,31 @@ TEST_CASE("Host play does not invent notes", "[plugin]") {
     processor.setPlayHead(nullptr);
 }
 
+TEST_CASE("Host Sync renders the Drag hit at the host tempo", "[plugin][clock]") {
+    // A reverse that ends on the beat makes the hit length follow the tempo.
+    TestPlayHead host;
+    host.bpm = 140.0;
+    OpenEdmKickProcessor synced;
+    synced.prepareToPlay(48000.0, 512);
+    synced.setPlayHead(&host);
+    setParam(synced, "clock_sync", 1.0f);
+    setParam(synced, "tempo_bpm", 128.0f);
+    setParam(synced, "reverse_on", 1.0f);
+    juce::AudioBuffer<float> buffer(2, 512);
+    juce::MidiBuffer midi;
+    synced.processBlock(buffer, midi);
+    synced.setPlayHead(nullptr);
+
+    OpenEdmKickProcessor manual;
+    setParam(manual, "tempo_bpm", 140.0f);
+    setParam(manual, "reverse_on", 1.0f);
+    juce::AudioBuffer<float> fromHost;
+    juce::AudioBuffer<float> fromDial;
+    REQUIRE(synced.renderCurrentHit(fromHost));
+    REQUIRE(manual.renderCurrentHit(fromDial));
+    CHECK(fromHost.getNumSamples() == fromDial.getNumSamples());
+}
+
 TEST_CASE("The SVG pulse follows host seeks, tempo and stop, and runs on the standalone clock", "[plugin][clock]") {
     juce::ScopedJuceInitialiser_GUI gui;
     TestPlayHead host;
