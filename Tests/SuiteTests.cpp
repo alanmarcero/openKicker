@@ -624,3 +624,26 @@ TEST_CASE("Extended Settings hides buttons that have no callback", "[suite][sett
     CHECK(some.contains("Reset to 12-TET"));
     CHECK(some.contains("Load CC Profile"));
 }
+
+TEST_CASE("The LIM button lights only while a limiter mode is on", "[suite][ui]") {
+    juce::ScopedJuceInitialiser_GUI gui;
+    ::suite::SuiteToolbar toolbar({});
+    const auto button = [&toolbar](const juce::String& title) -> juce::TextButton* {
+        for (auto* child : toolbar.getChildren())
+            if (auto* found = dynamic_cast<juce::TextButton*>(child); found != nullptr && found->getTitle() == title) return found;
+        return nullptr;
+    };
+    auto* limiter = button("Safety Limiter");
+    REQUIRE(limiter != nullptr);
+    REQUIRE(button("Undo") != nullptr);
+    const auto unlit = button("Undo")->findColour(juce::TextButton::buttonColourId);
+    // The toolbar starts at SOFT, so four clicks run BRKW, LOOK, LIM:- and SOFT.
+    for (const bool lit : { true, true, false, true }) {
+        limiter->onClick();
+        CHECK((limiter->findColour(juce::TextButton::buttonColourId) != unlit) == lit);
+    }
+    toolbar.setMasterState(0.0f, 2, false);
+    CHECK(limiter->findColour(juce::TextButton::buttonColourId) != unlit);
+    toolbar.setMasterState(0.0f, 0, false);
+    CHECK(limiter->findColour(juce::TextButton::buttonColourId) == unlit);
+}
