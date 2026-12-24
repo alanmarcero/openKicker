@@ -297,7 +297,6 @@ void PresetBrowser::listBoxItemClicked(int row, const juce::MouseEvent& event) {
         const auto& entry = entries_[static_cast<size_t>(row)];
         library_.setFavorite(entry.name, !entry.favorite);
         refresh();
-        list_.selectRow(row);
         return;
     }
     loadRow(row);
@@ -370,10 +369,11 @@ void PresetBrowser::step(const juce::String& current, int direction) {
 
 void PresetBrowser::refresh() {
     disarm();
-    const int keep = selected_;
+    const auto selected = rowName(selected_);
     entries_ = library_.list(search_.getText().trim(), favoritesOnly_);
     list_.updateContent();
-    if (keep >= 0 && keep < rowCount()) list_.selectRow(keep);
+    // Rows move, so the selection follows the name. A row past the end clears it.
+    list_.selectRow(static_cast<int>(std::ranges::find(entries_, selected, &PresetEntry::name) - entries_.begin()));
     updateButtons();
     repaint();
 }

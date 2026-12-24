@@ -529,3 +529,46 @@ TEST_CASE("lockMasterSection preserves master output and limiter across state re
     REQUIRE_THAT(raw(dst, "limiter_enabled"), WithinAbs(1.0f, 0.01f));
     REQUIRE_THAT(raw(dst, "limiter_ceiling"), WithinAbs(-2.5f, 0.1f));
 }
+
+TEST_CASE("The preset browser keeps the selected preset while its rows move", "[suite][presets][ui]") {
+    juce::ScopedJuceInitialiser_GUI gui;
+    OpenEdmKickProcessor processor;
+    std::unique_ptr<juce::AudioProcessorEditor> editor(processor.createEditor());
+    auto* browser = dynamic_cast<suite::PresetBrowser*>(findId(*editor, "presetBrowser"));
+    auto* list = dynamic_cast<juce::ListBox*>(findId(*editor, "presetList"));
+    auto* search = dynamic_cast<juce::TextEditor*>(findId(*editor, "presetSearch"));
+    auto* name = dynamic_cast<juce::TextEditor*>(findId(*editor, "presetName"));
+    auto* save = dynamic_cast<juce::TextButton*>(findId(*editor, "presetSave"));
+    auto* remove = dynamic_cast<juce::TextButton*>(findId(*editor, "presetDelete"));
+    REQUIRE((browser != nullptr && list != nullptr && search != nullptr && name != nullptr && save != nullptr && remove != nullptr));
+    const auto directory = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                               .getChildFile("openkicker-rows-" + juce::String(juce::Time::currentTimeMillis()));
+    browser->setDirectory(directory);
+    name->setText("Zed One");
+    save->onClick();
+    name->setText("Zed Two");
+    save->onClick();
+    search->setText("zed");
+    search->onTextChange();
+    REQUIRE(browser->rowName(1) == "Zed Two");
+
+    list->selectRow(0);
+    search->setText("zed two");
+    search->onTextChange();
+    CHECK(list->getSelectedRow() == -1);
+    search->setText("zed");
+    search->onTextChange();
+
+    // A click on the star moves Zed Two to the top.
+    const auto now = juce::Time::getCurrentTime();
+    const juce::Point<float> star(static_cast<float>(list->getWidth() - 10), 5.0f);
+    const juce::MouseEvent click(juce::Desktop::getInstance().getMainMouseSource(), star,
+        juce::ModifierKeys(juce::ModifierKeys::leftButtonModifier), 0, 0, 0, 0, 0, list, list, now, star, now, 1, false);
+    list->getListBoxModel()->listBoxItemClicked(1, click);
+    CHECK(list->getSelectedRow() == 0);
+    remove->onClick();
+    remove->onClick();
+    CHECK(directory.getChildFile("Zed One.oekpreset").existsAsFile());
+    CHECK_FALSE(directory.getChildFile("Zed Two.oekpreset").existsAsFile());
+    directory.deleteRecursively();
+}
