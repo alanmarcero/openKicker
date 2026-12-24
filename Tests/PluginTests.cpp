@@ -401,6 +401,13 @@ TEST_CASE("Kick settings that have no effect draw dim and say what turns them on
     kick.refreshActivity();
     CHECK(ceiling->getParentComponent()->getAlpha() < 0.5f);
     CHECK(ceiling->getTooltip() == "Turn on Limiter to use Ceiling.");
+
+    // Low cut filters in both modes, so Hold MIDI notes must not dim it.
+    auto* lowCut = dynamic_cast<juce::Slider*>(findId(kick, "low_cut_hz"));
+    REQUIRE(lowCut != nullptr);
+    setParam(processor, "amp_enabled", 1.0f);
+    kick.refreshActivity();
+    CHECK(lowCut->getParentComponent()->getAlpha() == 1.0f);
 }
 
 TEST_CASE("Double-click returns every visible dial to its default", "[plugin][ui]") {

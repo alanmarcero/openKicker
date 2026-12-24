@@ -206,6 +206,7 @@ KickSynthPanel::KickSynthPanel(OpenEdmKickProcessor& processor)
     bodyFold_.setTooltip("Fold the kick body while keeping the sub and transient separate.");
     bodyDamping_.setTooltip("Shorten the body while the clean sub keeps ringing.");
     subTail_.setTooltip("Let the clean sub decay longer than the body. Zero follows the body envelope.");
+    lowCut_.setTooltip("Cut the lows of the whole kick, also with Hold MIDI notes on.");
     knockDb_.setTooltip("A resonant mid-bass knock for more impact on smaller speakers.");
     subLevel_.setTooltip("Blend a clean fundamental under the kick body.");
     clickLevel_.setTooltip("Add a short beater transient ahead of the body.");
@@ -246,8 +247,8 @@ void KickSynthPanel::refreshActivity() {
 
     showActivity(ceiling_, on(params::kLimiterEnabled), "Maximum peak level before the limiter clamps.", "Turn on Limiter to use Ceiling.");
     const bool held = on(params::kAmpEnabled);
-    std::ranges::for_each(std::array<Knob*, 5>{ &attack_, &hold_, &decay_, &decayShape_, &lowCut_ }, [held](Knob* knob) {
-        showActivity(*knob, !held, "Shape the one-shot kick envelope and low cut.", "Turn off Hold MIDI notes to use the one-shot tail.");
+    std::ranges::for_each(std::array<Knob*, 4>{ &attack_, &hold_, &decay_, &decayShape_ }, [held](Knob* knob) {
+        showActivity(*knob, !held, "Shape the one-shot kick envelope.", "Turn off Hold MIDI notes to use the one-shot tail.");
     });
     showActivity(subTail_, !held, "Let the clean sub decay longer than the body. Zero follows the body envelope.",
                  "Turn off Hold MIDI notes to use the one-shot sub tail.");
