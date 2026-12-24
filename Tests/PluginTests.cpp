@@ -1716,6 +1716,9 @@ TEST_CASE("Alt-click does not press a MIDI action button", "[plugin][midi][ui]")
     juce::ScopedJuceInitialiser_GUI gui;
     suite::MidiActionButton button("Action");
     button.setSize(100, 40);
+    // JUCE presses only a button that shows on screen.
+    button.addToDesktop(0);
+    button.setVisible(true);
     const auto now = juce::Time::getCurrentTime();
     const juce::Point<float> point(10.0f, 10.0f);
     juce::MouseEvent event(juce::Desktop::getInstance().getMainMouseSource(), point,
