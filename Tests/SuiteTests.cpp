@@ -572,3 +572,10 @@ TEST_CASE("The preset browser keeps the selected preset while its rows move", "[
     CHECK_FALSE(directory.getChildFile("Zed Two.oekpreset").existsAsFile());
     directory.deleteRecursively();
 }
+
+TEST_CASE("Validators and test hosts leave the last session alone", "[suite][session]") {
+    CHECK(suite::LastSessionState::isPluginHelperProcessName("auvaltool"));
+    CHECK(suite::LastSessionState::isPluginHelperProcessName("pluginval"));
+    CHECK(suite::LastSessionState::isPluginHelperProcessName("vst3plugintesthost"));
+    CHECK_FALSE(suite::LastSessionState::isPluginHelperProcessName("live"));
+}
