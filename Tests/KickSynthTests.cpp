@@ -614,6 +614,41 @@ TEST_CASE("Reverse playback renders causal forward filters into cache and plays 
     REQUIRE(std::abs(reversed.front()) < 1.0e-4f);
 }
 
+TEST_CASE("A reversed hit keeps its top end at 96 kHz", "[synth][reverse][dsp]") {
+    // Level above 8 kHz against the full level, for a 300 ms reversed hit.
+    const auto highShareDb = [](double rate) {
+        core::KickVoice voice;
+        voice.prepare(rate);
+        const int length = static_cast<int>(rate * 0.3);
+        voice.startReverse(core::KickSettings{}, 36, 1.0f, length);
+        std::vector<double> reversed(static_cast<size_t>(length));
+        for (auto& sample : reversed) sample = voice.nextSample();
+        const double w = 2.0 * std::numbers::pi * 8000.0 / rate;
+        const double alpha = std::sin(w) / std::sqrt(2.0);
+        const double a0 = 1.0 + alpha;
+        const std::array<double, 5> c{ (1.0 + std::cos(w)) / (2.0 * a0), -(1.0 + std::cos(w)) / a0,
+                                       (1.0 + std::cos(w)) / (2.0 * a0), -2.0 * std::cos(w) / a0, (1.0 - alpha) / a0 };
+        double total = 0.0;
+        double high = 0.0;
+        std::array<double, 4> first{};
+        std::array<double, 4> second{};
+        const auto highPass = [&c](double x, std::array<double, 4>& s) {
+            const double y = c[0] * x + c[1] * s[0] + c[2] * s[1] - c[3] * s[2] - c[4] * s[3];
+            s = { x, s[0], y, s[2] };
+            return y;
+        };
+        for (const double sample : reversed) {
+            const double filtered = highPass(highPass(sample, first), second);
+            total += sample * sample;
+            high += filtered * filtered;
+        }
+        return 10.0 * std::log10(high / total);
+    };
+    const double at48 = highShareDb(48000.0);
+    CAPTURE(at48);
+    CHECK(std::abs(highShareDb(96000.0) - at48) < 6.0);
+}
+
 
 
 
