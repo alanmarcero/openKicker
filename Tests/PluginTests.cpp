@@ -995,6 +995,7 @@ TEST_CASE("Audition remains at sample zero before later MIDI controller events",
     OpenEdmKickProcessor processor;
     processor.prepareToPlay(48000, 256);
     setParam(processor, "limiter_enabled", 0);
+    processor.setZeroLatencyMode(true);
     processor.triggerAudition();
     juce::AudioBuffer<float> buffer(2, 256);
     juce::MidiBuffer midi;

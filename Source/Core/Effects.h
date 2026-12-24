@@ -229,7 +229,7 @@ public:
 
     void prepare(double sampleRate) noexcept;
     void reset() noexcept;
-    void process(float* const* channels, int numChannels, int numSamples, float ceiling) noexcept;
+    void process(float* const* channels, int numChannels, int numSamples, float ceiling, bool limiting = true) noexcept;
     void processZeroLatency(float* const* channels, int numChannels, int numSamples, float ceiling) noexcept;
 
 private:
