@@ -755,3 +755,31 @@ TEST_CASE("Top width fades in and out instead of stepping", "[engine][effects]")
         CHECK(largestStep(switched, from, to) < 3.0f * steady);
     }
 }
+
+TEST_CASE("An output gain step ramps instead of jumping", "[engine][gain]") {
+    // Both engines play the same kick. One steps from 0 dB to +12 dB after 512 samples.
+    const float boost = std::pow(10.0f, 12.0f / 20.0f);
+    const auto render = [](float laterGain) {
+        core::KickEngine engine;
+        engine.prepare(48000.0);
+        core::EngineSettings settings{};
+        settings.effects.limiterEnabled = false;
+        settings.effects.zeroLatencyLimiter = true;
+        settings.synth.decayMs = 380.0f;
+        const std::array<core::MidiTrigger, 1> trigger{ { { 0, 60, 1.0f, false } } };
+        std::vector<float> buffer(2048, 0.0f);
+        float* first = buffer.data();
+        engine.process(settings, core::Transport{ 128.0, 0.0, 4.0, true }, trigger, &first, 1, 512);
+        settings.effects.outputGain = laterGain;
+        float* second = buffer.data() + 512;
+        engine.process(settings, core::Transport{ 128.0, 512.0 * 128.0 / 60.0 / 48000.0, 4.0, true }, {}, &second, 1, 1536);
+        return buffer;
+    };
+    const auto steady = render(1.0f);
+    const auto stepped = render(boost);
+    REQUIRE(std::abs(steady[512]) > 1.0e-3f);
+    for (size_t i = 512; i < 520; ++i) CHECK(std::abs(stepped[i]) <= 1.1f * std::abs(steady[i]));
+    // The ramp from 1 to 3.98 ends after 716 samples.
+    REQUIRE(std::abs(steady[1400]) > 1.0e-3f);
+    for (size_t i = 1400; i < 1408; ++i) CHECK_THAT(stepped[i], WithinAbs(steady[i] * boost, 1.0e-5f));
+}

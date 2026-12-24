@@ -78,6 +78,7 @@ void KickEngine::reset() noexcept {
     std::ranges::for_each(widthSideHp_, [](dsp::Svf& stage) { stage.reset(); });
     std::ranges::for_each(widthAllpass_, [](ThiranSchroederStage& stage) { stage.reset(); });
     widthBlend_ = -1.0f;
+    masterGain_ = -1.0f;
     smoothedHighPassHz_ = ToneFilter::kHighPassBypassHz;
     smoothedLowPassHz_ = ToneFilter::kLowPassBypassHz;
     lastVelocity_ = 1.0f;
@@ -628,8 +629,12 @@ void KickEngine::process(
         }
         const float volume = settings.assignedControllers[7] ? 1.0f : midiVolume_;
         const float expression = settings.assignedControllers[11] ? 1.0f : midiExpression_;
-        const float masterGain = settings.effects.outputGain * volume * expression
+        const float targetGain = settings.effects.outputGain * volume * expression
             * settings.effects.midiVolume * settings.effects.midiExpression;
+        // A gain change ramps at the width fade step, 5 ms per unit of gain. Silence and the first sample after a reset apply at once.
+        masterGain_ = masterGain_ < 0.0f || targetGain == 0.0f ? targetGain
+            : std::clamp(targetGain, masterGain_ - widthFadeStep_, masterGain_ + widthFadeStep_);
+        const float masterGain = masterGain_;
         std::ranges::for_each(std::views::iota(0, std::min(2, numChannels)), [&](int ch) {
             float scaled = channels[ch][sample] * masterGain;
             if (!std::isfinite(scaled)) scaled = 0.0f;
