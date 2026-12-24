@@ -353,7 +353,7 @@ void ThreeBandEq::filterBand(Band& band, float& left, float& right) noexcept {
 void ThreeBandEq::process(float& left, float& right, const ThreeBandEqSettings& settings) noexcept {
     updateBand(bands_[0], BandType::lowShelf, 25.0f, 400.0f, settings.lowFreqHz, settings.lowGainDb);
     updateBand(bands_[1], BandType::peak, 200.0f, 6000.0f, settings.midFreqHz, settings.midGainDb);
-    updateBand(bands_[2], BandType::highShelf, 2000.0f, 18000.0f, settings.highFreqHz, settings.highGainDb);
+    updateBand(bands_[2], BandType::highShelf, 1760.0f, 18000.0f, settings.highFreqHz, settings.highGainDb);
     filterBand(bands_[0], left, right);
     filterBand(bands_[1], left, right);
     filterBand(bands_[2], left, right);

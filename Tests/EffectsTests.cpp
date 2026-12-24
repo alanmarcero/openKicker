@@ -276,6 +276,26 @@ TEST_CASE("ThreeBandEq boosts/cuts +/-12 dB and glides smoothly between frequenc
     REQUIRE(std::abs(immediateNext - before) < 0.05f);
 }
 
+TEST_CASE("The high shelf reaches down to A6", "[effects][eq]") {
+    // At its corner an RBJ shelf has half its gain: +6 dB of a +12 dB boost.
+    core::ThreeBandEq eq;
+    eq.prepare(48000.0);
+    const core::ThreeBandEqSettings settings{ 80.0f, 0.0f, 1000.0f, 0.0f, 1760.0f, 12.0f };
+    double inSum = 0.0;
+    double outSum = 0.0;
+    std::ranges::for_each(std::views::iota(0, 9600), [&](int i) {
+        const float x = 0.1f * std::sin(2.0f * std::numbers::pi_v<float> * 1760.0f * static_cast<float>(i) / 48000.0f);
+        float left = x;
+        float right = x;
+        eq.process(left, right, settings);
+        if (i >= 4800) {
+            inSum += static_cast<double>(x) * x;
+            outSum += static_cast<double>(left) * left;
+        }
+    });
+    CHECK_THAT(10.0 * std::log10(outSum / inSum), WithinAbs(6.0, 0.1));
+}
+
 TEST_CASE("Lookahead true-peak limiter catches inter-sample peaks and adapts release", "[effects][limiter][dsp]") {
     REQUIRE(core::PeakLimiter::kLookahead == 64);
     REQUIRE(core::PeakLimiter::kLatency == 64);
