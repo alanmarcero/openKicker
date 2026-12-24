@@ -647,3 +647,28 @@ TEST_CASE("The LIM button lights only while a limiter mode is on", "[suite][ui]"
     toolbar.setMasterState(0.0f, 0, false);
     CHECK(limiter->findColour(juce::TextButton::buttonColourId) == unlit);
 }
+
+TEST_CASE("The Guide tab names only file types the editor accepts", "[suite][settings]") {
+    juce::ScopedJuceInitialiser_GUI gui;
+    ::suite::ExtendedSettingsDialog dialog({}, nullptr, nullptr, {}, {});
+    juce::String guide;
+    for (auto* child : dialog.getChildren())
+        if (auto* tabs = dynamic_cast<juce::TabbedComponent*>(child))
+            for (auto* text : tabs->getTabContentComponent(tabs->getNumTabs() - 1)->getChildren())
+                if (auto* box = dynamic_cast<juce::TextEditor*>(text)) guide = box->getText();
+    REQUIRE(guide.contains("Drag & Drop"));
+    OpenEdmKickProcessor processor;
+    std::unique_ptr<juce::AudioProcessorEditor> editor(processor.createEditor());
+    auto* target = dynamic_cast<juce::FileDragAndDropTarget*>(editor.get());
+    REQUIRE(target != nullptr);
+    juce::StringArray words;
+    words.addTokens(guide, " ,\n", "");
+    int types = 0;
+    for (const auto& word : words) {
+        if (!word.startsWithChar('.') || word.length() < 2) continue;
+        CAPTURE(word);
+        CHECK(target->isInterestedInFileDrag({ "/tmp/sound" + word }));
+        ++types;
+    }
+    CHECK(types >= 3);
+}

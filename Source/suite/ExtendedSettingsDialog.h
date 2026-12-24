@@ -627,12 +627,12 @@ private:
             "QUICK-START & SHORTCUTS GUIDE\n\n"
             "- Double-click any knob/slider to reset to its default value.\n"
             "- Hold Shift while dragging for fine high-precision adjustment.\n"
-            "- Right-click or Alt-click any control for Lock Param, Wiggle MIDI Learn, CC Assignment, Value list, Reset, Direct Numeric Entry, and Copy/Paste Value.\n"
+            "- Right-click or Alt-click any control for Lock Param, MIDI CC assignment, Value list, and Reset to default.\n"
             "- Cmd/Ctrl+Z and Cmd/Ctrl+Shift+Z: Undo / Redo coalesced parameter gestures.\n"
             "- A / B / A>B in the top toolbar: Instant dual-slot sound comparison.\n"
-            "- Drag & Drop .syx, .mid, .fxp, .zip, or ROM files directly onto the plugin window to import.\n"
-            "- Drag the WAV or MID toolbar buttons directly onto your DAW timeline.\n"
-            "- Esc or PANIC button: Immediately silence all sounding notes (CC 120).\n"
+            "- Drag & Drop .oekpreset, .fxp, or .zip files directly onto the plugin window to import.\n"
+            "- Drag the Drag hit button directly onto your DAW timeline for a WAV of the current hit.\n"
+            "- Esc: Close an open browser or this dialog. Panic button: Immediately silence all sounding notes.\n"
             "- QWERTY keyboard capture is OFF by default in DAW plugins so host shortcuts (Spacebar, Cmd+Z) are never stolen; enable it in Interface & HW if desired.\n",
             false);
         te->setBounds(10, 10, 680, 320);
