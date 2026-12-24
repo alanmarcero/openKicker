@@ -413,7 +413,7 @@ void PeakLimiter::reset() noexcept {
     gain_ = 1.0f;
 }
 
-void PeakLimiter::process(float* const* channels, int numChannels, int numSamples, float ceiling) noexcept {
+void PeakLimiter::process(float* const* channels, int numChannels, int numSamples, float ceiling, bool limiting) noexcept {
     const float limit = std::clamp(finiteOr(ceiling, 1.0f), 0.05f, 1.0f);
     const int count = std::clamp(numChannels, 0, kMaxChannels);
     std::ranges::for_each(std::views::iota(0, numSamples), [&](int sample) {
@@ -482,7 +482,7 @@ void PeakLimiter::process(float* const* channels, int numChannels, int numSample
 
         std::ranges::for_each(std::views::iota(0, count), [&](int ch) {
             const float limited = exiting[static_cast<size_t>(ch)] * gain_;
-            channels[ch][sample] = std::clamp(limited, -limit, limit);
+            channels[ch][sample] = limiting ? std::clamp(limited, -limit, limit) : exiting[static_cast<size_t>(ch)];
         });
     });
 }

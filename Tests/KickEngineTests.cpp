@@ -87,6 +87,7 @@ TEST_CASE("Velocity assignment modulates high pass and low pass cutoffs", "[engi
         engine.prepare(48000.0);
         core::EngineSettings settings{};
         settings.effects.limiterEnabled = false;
+        settings.effects.zeroLatencyLimiter = true;
         settings.effects.highPassHz = highPassHz;
         settings.effects.lowPassHz = lowPassHz;
         settings.effects.highPassVelocity = highPassVel;
@@ -144,6 +145,7 @@ TEST_CASE("Velocity assignment modulates high pass and low pass cutoffs", "[engi
     consecutive.prepare(48000.0);
     core::EngineSettings snapSettings{};
     snapSettings.effects.limiterEnabled = false;
+    snapSettings.effects.zeroLatencyLimiter = true;
     snapSettings.effects.highPassVelocity = -1.0f;
     std::vector<float> firstHit(4096, 0.0f);
     std::vector<float> secondHit(256, 0.0f);
@@ -268,6 +270,22 @@ TEST_CASE("MIDI CC20 and Reverse Mode automation activate synced reverse hits", 
     REQUIRE(reversing(core::ReverseSyncMode::Off, 127));
     REQUIRE_FALSE(reversing(core::ReverseSyncMode::Off, 0));
     REQUIRE(reversing(core::ReverseSyncMode::BeatEnd, 0));
+}
+
+TEST_CASE("The kick starts on the same sample with the limiter on or off", "[engine][latency]") {
+    const auto onset = [](bool limiterEnabled) {
+        core::KickEngine engine;
+        engine.prepare(48000.0);
+        core::EngineSettings settings{};
+        settings.effects.limiterEnabled = limiterEnabled;
+        const std::array<core::MidiTrigger, 1> trigger{ { { 0, 36, 1.0f, false } } };
+        std::vector<float> buffer(512, 0.0f);
+        float* pointer = buffer.data();
+        engine.process(settings, core::Transport{ 128.0, 0.0, 4.0, true }, trigger, &pointer, 1, 512);
+        return std::ranges::find_if(buffer, [](float value) { return std::abs(value) > 1.0e-4f; }) - buffer.begin();
+    };
+    CHECK(onset(false) == onset(true));
+    CHECK(onset(false) >= core::KickEngine::kLatencySamples);
 }
 
 TEST_CASE("Same-sample MIDI CC and note events keep their input order", "[engine][midi][effects]") {
@@ -402,6 +420,7 @@ TEST_CASE("Separate MIDI spans preserve offsets and controller semantics", "[eng
     orderedEngine.prepare(48000);
     core::EngineSettings settings;
     settings.effects.limiterEnabled = false;
+    settings.effects.zeroLatencyLimiter = true;
     std::array<float, 128> separate{}, combined{};
     float* separateChannel = separate.data();
     float* orderedChannel = combined.data();
@@ -437,6 +456,7 @@ TEST_CASE("ADSR releases match MIDI channel and true sample offsets", "[followup
     settings.synth.ampAttackMs = settings.synth.ampDecayMs = settings.synth.ampReleaseMs = 0;
     settings.synth.ampSustain = 1;
     settings.effects.limiterEnabled = false;
+    settings.effects.zeroLatencyLimiter = true;
     const std::array<core::MidiInputEvent, 3> events{
         core::MidiTrigger{8, 36, 1, false, 1}, core::MidiTrigger{16, 36, 1, false, 2}, core::MidiNoteOff{64, 36, 1}
     };

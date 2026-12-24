@@ -633,14 +633,15 @@ void KickEngine::process(
             channels[ch][sample] = scaled;
         });
         if (effectTailRemaining_ > 0) --effectTailRemaining_;
-        if (settings.effects.limiterEnabled) {
+        // The delay runs with the limiter off to match the reported latency.
+        if (settings.effects.limiterEnabled || !settings.effects.zeroLatencyLimiter) {
             float* secondChannel = nullptr;
             if (numChannels > 1) secondChannel = channels[1] + sample;
             const std::array<float*, 2> frame{ channels[0] + sample, secondChannel };
             if (settings.effects.zeroLatencyLimiter)
                 limiter_.processZeroLatency(frame.data(), std::min(2, numChannels), 1, settings.effects.ceilingGain);
             else
-                limiter_.process(frame.data(), std::min(2, numChannels), 1, settings.effects.ceilingGain);
+                limiter_.process(frame.data(), std::min(2, numChannels), 1, settings.effects.ceilingGain, settings.effects.limiterEnabled);
         }
         peak = std::max(peak, std::abs(channels[0][sample]));
         if (numChannels > 1) peak = std::max(peak, std::abs(channels[1][sample]));
