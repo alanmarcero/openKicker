@@ -595,7 +595,10 @@ bool OpenEdmKickProcessor::recallSound(const void* data, int sizeInBytes, bool l
     {
         const std::scoped_lock lock(stateMutex_);
         if (loadCompareSlots) {
-            if (auto* extXml = xml->getChildByName("OpenAMExtendedSettings")) {
+            // Older builds appended a copy on every save, so the newest block is the last one.
+            juce::XmlElement* extXml = nullptr;
+            for (auto* copy : xml->getChildWithTagNameIterator("OpenAMExtendedSettings")) extXml = copy;
+            if (extXml != nullptr) {
                 extendedSettings_.fromXml(extXml);
                 if (prevLock) {
                     extendedSettings_.rt.lockMasterSection = true;

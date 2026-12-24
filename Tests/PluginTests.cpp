@@ -684,6 +684,26 @@ TEST_CASE("Saving a restored session keeps one copy of the extended settings", "
     CHECK(second.getSize() == first.getSize());
 }
 
+TEST_CASE("A session with several extended settings blocks loads the newest", "[plugin][state]") {
+    OpenEdmKickProcessor processor;
+    juce::MemoryBlock saved;
+    processor.getStateInformation(saved);
+    const auto xml = juce::AudioProcessor::getXmlFromBinary(saved.getData(), static_cast<int>(saved.getSize()));
+    REQUIRE(xml != nullptr);
+    auto* newer = xml->getChildByName("OpenAMExtendedSettings");
+    REQUIRE(newer != nullptr);
+    auto* older = new juce::XmlElement(*newer);
+    older->setAttribute("midiChannelFilter", 3);
+    newer->setAttribute("midiChannelFilter", 7);
+    xml->insertChildElement(older, xml->getIndexOfChildElement(newer));
+    juce::MemoryBlock twoBlocks;
+    juce::AudioProcessor::copyXmlToBinary(*xml, twoBlocks);
+
+    OpenEdmKickProcessor restored;
+    restored.setStateInformation(twoBlocks.getData(), static_cast<int>(twoBlocks.getSize()));
+    CHECK(restored.extendedSettings().rt.midiChannelFilter == 7);
+}
+
 TEST_CASE("Previous and Next step the browser list and the header marks edits", "[plugin][presets][ui]") {
     juce::ScopedJuceInitialiser_GUI gui;
     OpenEdmKickProcessor processor;
