@@ -1789,3 +1789,17 @@ TEST_CASE("A mono output records the hit on both WAV channels", "[plugin][record
     reader.reset();
     file.deleteFile();
 }
+
+TEST_CASE("Restored toggles report exactly on or off", "[plugin][state]") {
+    OpenEdmKickProcessor processor;
+    std::vector<juce::AudioProcessorParameter*> toggles;
+    for (auto* parameter : processor.getParameters())
+        if (dynamic_cast<juce::AudioParameterBool*>(parameter) != nullptr) toggles.push_back(parameter);
+    REQUIRE_FALSE(toggles.empty());
+    for (auto* toggle : toggles) toggle->setValueNotifyingHost(1.0f);
+    juce::MemoryBlock saved;
+    processor.getStateInformation(saved);
+    for (auto* toggle : toggles) toggle->setValueNotifyingHost(0.6f);
+    processor.setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
+    for (auto* toggle : toggles) CHECK(toggle->getValue() == 1.0f);
+}
