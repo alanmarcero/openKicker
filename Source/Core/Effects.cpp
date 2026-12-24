@@ -612,15 +612,21 @@ void GatedReverb::reset() noexcept {
     sampleCounter_ = 0;
 }
 
+void GatedReverb::triggerGate() noexcept {
+    sampleCounter_ = 0;
+}
+
 void GatedReverb::process(float& left, float& right, float size, float decayMs, float damp, float gateMs, float mix) noexcept {
     if (combs_[0].buffer.empty() || mix <= 0.001f) return;
     float gate = 1.0f;
     ++sampleCounter_;
     if (gateMs > 0.0f) {
         const float openSamples = gateMs * 0.001f * static_cast<float>(sampleRate_);
-        if (static_cast<float>(sampleCounter_) > openSamples) gate = 0.0f;
+        // Fade the gate closed to avoid a click. The tank keeps running, so the next hit reopens it cleanly.
+        const float releaseSamples = kGateReleaseMs * 0.001f * static_cast<float>(sampleRate_);
+        const float closing = (static_cast<float>(sampleCounter_) - openSamples) / releaseSamples;
+        if (closing > 0.0f) gate = 0.5f + 0.5f * std::cos(std::numbers::pi_v<float> * std::min(closing, 1.0f));
     }
-    if (gate <= 0.0f) return;
     const float room = std::clamp(size, 0.1f, 1.0f);
     const float feedback = std::clamp(0.2f + 0.75f * (std::clamp(decayMs, 50.0f, 2500.0f) / 2500.0f) * room, 0.2f, 0.92f);
     const float dampCoeff = std::clamp(damp, 0.0f, 1.0f);
