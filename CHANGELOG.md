@@ -1,5 +1,30 @@
 # Changelog
 
+## v3.13.2
+
+- The README lists the four transient sources and the real waveform view span, and no longer names an openEDMKick zip that no release holds.
+- The Standalone WAV recorder records a mono output bus on both channels. It crashed the audio thread.
+- With Host Sync on, reverse hits play while the host is stopped. At the default Reverse Mix they were silent.
+- The preset browser keeps its selection on the same preset after a search, a star click or a Favs change, so Delete removes the preset that the name box shows.
+- The saved state no longer grows on every save and load, and a session that holds several extended settings blocks loads the newest one.
+- pluginval, auval and the VST3 test host no longer write the last-session file.
+- Switch parameters restore as fully on or off when a session loads.
+- Standalone crash recovery reads the settings file the app writes.
+- The kick keeps the reported 64-sample delay with the limiter off. It started 64 samples early, and switching the limiter dropped or repeated 64 samples.
+- The reverb gate opens again on every hit. With Gate above 0 the reverb was heard only after the plugin loaded.
+- Top width fades in and out of the 250 Hz band split instead of stepping, so a change near 0 does not click.
+- A reversed hit keeps its top end at host rates above 48 kHz. At 96 kHz it had nothing above 8 kHz.
+- EQ note entry keeps the octave when an accidental crosses it: Cb2 is B1 and B#1 is C2.
+- The high shelf reaches A6 (1760 Hz).
+- A dragged WAV and the waveform view start on the first sample of the hit. They started with 64 silent samples.
+- Low cut stays lit with Hold MIDI notes on, since it filters in both modes.
+- With Host Sync on, the Drag hit renders at the host tempo. It used the internal tempo.
+- An Alt-click on Audition or the preset arrows opens the MIDI menu without running the action.
+- Extended Settings hides the tuning file, Reset to 12-TET and CC profile buttons, which did nothing in openKicker.
+- Output level, MIDI volume and expression changes ramp over 5 ms instead of stepping, so a CC 7 move does not click.
+- The Settings Guide lists the file types that drag and drop imports (.oekpreset, .fxp, .zip), the Drag hit button, the four right-click items, and Esc as a close key.
+- Extended Settings hides the controls that openKicker does not use, and the Post-FX tab.
+
 ## v3.13.1
 
 - Moves the high-pass and low-pass filters to their own `Filters` card on the `Effects` page, shown without `Advanced controls`, and adds `High pass velocity` and `Low pass velocity` controls that move each cutoff with MIDI velocity.
