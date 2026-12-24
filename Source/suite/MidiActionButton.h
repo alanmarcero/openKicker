@@ -7,7 +7,8 @@ class MidiActionButton : public juce::TextButton {
 public:
     using juce::TextButton::TextButton;
     void mouseDown(const juce::MouseEvent& event) override {
-        popupClick_ = event.mods.isPopupMenu();
+        // Alt-click also opens the MIDI menu, so it must not press the button.
+        popupClick_ = event.mods.isPopupMenu() || event.mods.isAltDown();
         if (!popupClick_) juce::TextButton::mouseDown(event);
     }
     void mouseDrag(const juce::MouseEvent& event) override {

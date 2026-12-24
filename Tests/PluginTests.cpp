@@ -1711,6 +1711,23 @@ TEST_CASE("Right click does not press a MIDI action button", "[plugin][midi][ui]
     CHECK(clicks == 0);
 }
 
+TEST_CASE("Alt-click does not press a MIDI action button", "[plugin][midi][ui]") {
+    juce::ScopedJuceInitialiser_GUI gui;
+    suite::MidiActionButton button("Action");
+    button.setSize(100, 40);
+    const auto now = juce::Time::getCurrentTime();
+    const juce::Point<float> point(10.0f, 10.0f);
+    juce::MouseEvent event(juce::Desktop::getInstance().getMainMouseSource(), point,
+        juce::ModifierKeys(juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::altModifier), 0, 0, 0, 0, 0,
+        &button, &button, now, point, now, 1, false);
+    int clicks = 0;
+    button.onClick = [&] { ++clicks; };
+    button.mouseDown(event);
+    CHECK_FALSE(button.isDown());
+    button.mouseUp(event);
+    CHECK(clicks == 0);
+}
+
 TEST_CASE("Every action button has a MIDI assignment", "[plugin][midi][ui]") {
     juce::ScopedJuceInitialiser_GUI gui;
     OpenEdmKickProcessor processor;
