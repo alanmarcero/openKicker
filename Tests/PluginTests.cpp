@@ -1618,6 +1618,12 @@ TEST_CASE("EQ bands snap to chromatic notes across two octaves", "[plugin][eq][n
     CHECK_FALSE(suite::eq::midiFromNoteItem(0, 1, params::kEqLowMinMidi, params::kEqLowMaxMidi).has_value());
 }
 
+TEST_CASE("EQ note entry keeps the octave when an accidental crosses it", "[plugin][eq][notes]") {
+    CHECK(suite::eq::parseNoteMidi("Cb2") == 35);
+    CHECK(suite::eq::parseNoteMidi("B#1") == 36);
+    CHECK(suite::eq::parseNoteMidi("C#2") == 37);
+}
+
 TEST_CASE("Choice text fits at supported editor widths", "[plugin][ui][layout]") {
     juce::ScopedJuceInitialiser_GUI gui;
     OpenEdmKickProcessor processor;
