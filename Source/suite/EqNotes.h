@@ -79,8 +79,8 @@ inline std::optional<int> parseNoteMidi(const juce::String& text) {
     const juce::String octaveText = trimmed.substring(index);
     if (octaveText.isEmpty() || !octaveText.containsOnly("0123456789")) return std::nullopt;
     const int octave = octaveText.getIntValue();
-    const int pitchClass = (basePc + alter + 120) % 12;
-    return (octave + 1) * 12 + pitchClass;
+    // An accidental can cross the octave: Cb2 is B1 and B#1 is C2.
+    return (octave + 1) * 12 + basePc + alter;
 }
 
 inline std::pair<int, int> bandLimits(const juce::String& freqParamId) noexcept {
