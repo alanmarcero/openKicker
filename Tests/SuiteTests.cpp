@@ -167,6 +167,13 @@ TEST_CASE("A WAV click is not stored in the session", "[suite][click]") {
     REQUIRE(xml->getChildByName("ClickSample") == nullptr);
 }
 
+TEST_CASE("An exported hit starts on its first sample", "[suite][drag]") {
+    OpenEdmKickProcessor processor;
+    juce::AudioBuffer<float> hit;
+    REQUIRE(processor.renderCurrentHit(hit));
+    CHECK(hit.getMagnitude(0, 0, 64) > 1.0e-3f);
+}
+
 TEST_CASE("Offline hit export follows the last note, layers, and tail", "[suite][drag]") {
     OpenEdmKickProcessor processor;
     processor.prepareToPlay(48000.0, 256);

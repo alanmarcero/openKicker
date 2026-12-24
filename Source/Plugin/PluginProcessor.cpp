@@ -774,9 +774,11 @@ bool OpenEdmKickProcessor::renderCurrentHit(juce::AudioBuffer<float>& destinatio
         if (written > static_cast<int>(rate * 0.05) && silent > static_cast<int>(rate * 0.05)) break;
     }
     const int keep = std::clamp(written - std::max(0, silent - static_cast<int>(rate * 0.02)), block, written);
-    destination.setSize(2, keep);
+    // Skip the limiter delay, so that the hit starts on the first sample.
+    const int delay = settings.effects.zeroLatencyLimiter ? 0 : core::KickEngine::kLatencySamples;
+    destination.setSize(2, keep - delay);
     for (int channel = 0; channel < 2; ++channel)
-        destination.copyFrom(channel, 0, rendered, channel, 0, keep);
+        destination.copyFrom(channel, 0, rendered, channel, delay, keep - delay);
     return destination.getNumSamples() > 0;
 }
 
