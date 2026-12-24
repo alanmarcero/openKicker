@@ -19,7 +19,7 @@ Tuned kick drum synthesizer plugin with 12 body models, two-stage pitch dive, tr
 
 | Platform | CMake targets | Prebuilt GitHub release |
 | --- | --- | --- |
-| Windows x64 | VST3, CLAP, LV2, Standalone | `openKicker-Windows.zip` (plus legacy `openEDMKick-Windows.zip` alias) |
+| Windows x64 | VST3, CLAP, LV2, Standalone | `openKicker-Windows.zip` |
 | macOS 11+ | VST3, Audio Unit (AU), CLAP, LV2, Standalone | Build from source |
 | Linux | VST3, CLAP, LV2, Standalone | Build from source |
 
