@@ -579,3 +579,10 @@ TEST_CASE("Validators and test hosts leave the last session alone", "[suite][ses
     CHECK(suite::LastSessionState::isPluginHelperProcessName("vst3plugintesthost"));
     CHECK_FALSE(suite::LastSessionState::isPluginHelperProcessName("live"));
 }
+
+TEST_CASE("Crash recovery checks the file the Standalone app saves", "[suite][session]") {
+#if JUCE_MAC
+    CHECK(suite::LastSessionState::standaloneSettingsFile()
+          == juce::File("~/Library/Application Support/" JucePlugin_Name ".settings"));
+#endif
+}

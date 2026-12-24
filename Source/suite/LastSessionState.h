@@ -242,6 +242,16 @@ public:
             || exeLower.contains("vst3plugintesthost");
     }
 
+    // The file the Standalone app writes (LowLatencyStandaloneApp.cpp).
+    static juce::File standaloneSettingsFile()
+    {
+        juce::PropertiesFile::Options options;
+        options.applicationName = juce::CharPointer_UTF8(JucePlugin_Name);
+        options.filenameSuffix = ".settings";
+        options.osxLibrarySubFolder = "Application Support";
+        return options.getDefaultFile();
+    }
+
 private:
     static bool isPluginHelperProcess()
     {
@@ -255,13 +265,6 @@ private:
     {
         const auto h = static_cast<uint64_t>(file.getFullPathName().hashCode64());
         return "OpenAMSuite_Session_" + juce::String::toHexString(static_cast<juce::int64>(h));
-    }
-
-    juce::File standaloneSettingsFile() const
-    {
-        return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-            .getChildFile(pluginFolderName_)
-            .getChildFile(pluginFolderName_ + ".settings");
     }
 
     void attachListeners()
