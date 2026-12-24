@@ -541,6 +541,9 @@ bool OpenEdmKickProcessor::recallSound(const void* data, int sizeInBytes, bool l
     const auto xml = getXmlFromBinary(data, sizeInBytes);
     if (xml == nullptr || !xml->hasTagName(parameters.state.getType())) return false;
     auto state = juce::ValueTree::fromXml(*xml);
+    // Saving appends this block again, so drop the restored copies.
+    while (state.getChildWithName("OpenAMExtendedSettings").isValid())
+        state.removeChild(state.getChildWithName("OpenAMExtendedSettings"), nullptr);
     const auto renameId = [&](const char* from, const char* to) {
         if (auto legacy = state.getChildWithProperty("id", from); legacy.isValid()
             && !state.getChildWithProperty("id", to).isValid())

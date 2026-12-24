@@ -667,6 +667,23 @@ TEST_CASE("Restoring a session saved on slot B keeps undo isolated from slot A",
     CHECK_THAT(decay->convertFrom0to1(decay->getValue()), WithinAbs(700.0f, 1.0f));
 }
 
+TEST_CASE("Saving a restored session keeps one copy of the extended settings", "[plugin][state]") {
+    OpenEdmKickProcessor processor;
+    juce::MemoryBlock first;
+    processor.getStateInformation(first);
+
+    OpenEdmKickProcessor restored;
+    restored.setStateInformation(first.getData(), static_cast<int>(first.getSize()));
+    juce::MemoryBlock second;
+    restored.getStateInformation(second);
+
+    const auto xml = juce::AudioProcessor::getXmlFromBinary(second.getData(), static_cast<int>(second.getSize()));
+    REQUIRE(xml != nullptr);
+    const auto copies = xml->getChildWithTagNameIterator("OpenAMExtendedSettings");
+    CHECK(std::distance(copies.begin(), copies.end()) == 1);
+    CHECK(second.getSize() == first.getSize());
+}
+
 TEST_CASE("Previous and Next step the browser list and the header marks edits", "[plugin][presets][ui]") {
     juce::ScopedJuceInitialiser_GUI gui;
     OpenEdmKickProcessor processor;
