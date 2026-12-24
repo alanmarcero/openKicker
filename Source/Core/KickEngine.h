@@ -206,6 +206,9 @@ private:
     std::array<dsp::Svf, 2> widthSideLp_{};
     std::array<dsp::Svf, 2> widthSideHp_{};
     std::array<ThiranSchroederStage, 4> widthAllpass_{};
+    // Below 0 until the first sample after a reset, which starts the fade at its target.
+    float widthBlend_ = -1.0f;
+    float widthFadeStep_ = 1.0f;
     float smoothedHighPassHz_ = ToneFilter::kHighPassBypassHz;
     float smoothedLowPassHz_ = ToneFilter::kLowPassBypassHz;
     float lastVelocity_ = 1.0f;

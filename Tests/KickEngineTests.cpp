@@ -716,3 +716,42 @@ TEST_CASE("The reverb gate opens again on every hit", "[engine][effects]") {
     REQUIRE(first > 1.0e-3);
     CHECK_THAT(reverbEnergy(48000) / first, WithinAbs(1.0, 0.05));
 }
+
+TEST_CASE("Top width fades in and out instead of stepping", "[engine][effects]") {
+    // Width 0, then 0.2 from 40 ms, then 0 again from 80 ms, in 64-sample blocks at 48 kHz.
+    const auto render = [](float early, float middle) {
+        core::KickEngine engine;
+        engine.prepare(48000.0);
+        core::EngineSettings settings{};
+        const std::array<core::MidiTrigger, 1> hit{ { { 0, 36, 1.0f, false } } };
+        std::array<std::vector<float>, 2> output;
+        std::array<std::array<float, 64>, 2> block{};
+        std::array<float*, 2> channels{ block[0].data(), block[1].data() };
+        for (int index = 0; index < 150; ++index) {
+            settings.effects.stereoWidth = index >= 30 && index < 60 ? middle : early;
+            const auto triggers = index == 0 ? std::span<const core::MidiTrigger>(hit) : std::span<const core::MidiTrigger>();
+            engine.process(settings, core::Transport{}, triggers, channels.data(), 2, 64);
+            for (size_t side = 0; side < 2; ++side)
+                output[side].insert(output[side].end(), block[side].begin(), block[side].end());
+        }
+        return output;
+    };
+    const auto largestStep = [](const std::array<std::vector<float>, 2>& audio, size_t from, size_t to) {
+        float step = 0.0f;
+        for (const auto& channel : audio)
+            for (size_t index = from; index < to; ++index)
+                step = std::max(step, std::abs(channel[index] - channel[index - 1]));
+        return step;
+    };
+    const auto switched = render(0.0f, 0.2f);
+    const auto narrow = render(0.0f, 0.0f);
+    const auto wide = render(0.2f, 0.2f);
+    for (const size_t edge : { size_t{ 1920 }, size_t{ 3840 } }) {
+        // The window covers the 64-sample limiter delay and the 5 ms fade.
+        const size_t from = edge - 64;
+        const size_t to = edge + 640;
+        const float steady = std::max(largestStep(narrow, from, to), largestStep(wide, from, to));
+        CAPTURE(edge, steady);
+        CHECK(largestStep(switched, from, to) < 3.0f * steady);
+    }
+}

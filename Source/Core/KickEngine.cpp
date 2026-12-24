@@ -54,6 +54,7 @@ void KickEngine::prepare(double sampleRate) {
     });
 
     toneSmooth_ = static_cast<float>(1.0 - std::exp(-1.0 / (0.012 * sampleRate_)));
+    widthFadeStep_ = static_cast<float>(1.0 / (0.005 * sampleRate_));
     reset();
 }
 
@@ -76,6 +77,7 @@ void KickEngine::reset() noexcept {
     std::ranges::for_each(widthSideLp_, [](dsp::Svf& stage) { stage.reset(); });
     std::ranges::for_each(widthSideHp_, [](dsp::Svf& stage) { stage.reset(); });
     std::ranges::for_each(widthAllpass_, [](ThiranSchroederStage& stage) { stage.reset(); });
+    widthBlend_ = -1.0f;
     smoothedHighPassHz_ = ToneFilter::kHighPassBypassHz;
     smoothedLowPassHz_ = ToneFilter::kLowPassBypassHz;
     lastVelocity_ = 1.0f;
@@ -596,22 +598,25 @@ void KickEngine::process(
         }
         if (numChannels > 1) {
             const float widthAmount = unit(settings.effects.stereoWidth);
-            if (widthAmount > 0.001f) {
-                const float midIn = 0.5f * (channels[0][sample] + channels[1][sample]);
-                const float sideIn = 0.5f * (channels[0][sample] - channels[1][sample]);
-                const float midLow = widthMidLp_[1].process(widthMidLp_[0].process(midIn));
-                const float midHigh = widthMidHp_[1].process(widthMidHp_[0].process(midIn));
-                const float sideLow = widthSideLp_[1].process(widthSideLp_[0].process(sideIn));
-                const float sideHigh = widthSideHp_[1].process(widthSideHp_[0].process(sideIn));
-                float decorrelated = midHigh;
-                std::ranges::for_each(widthAllpass_, [&](ThiranSchroederStage& stage) {
-                    decorrelated = stage.process(decorrelated);
-                });
-                const float midOut = midLow + midHigh;
-                const float sideOut = sideLow * (1.0f - widthAmount) + sideHigh + decorrelated * widthAmount * 0.62f;
-                channels[0][sample] = midOut + sideOut;
-                channels[1][sample] = midOut - sideOut;
-            }
+            // The band split adds up to an allpass copy of the input, not the input. So the filters always run, and a
+            // 5 ms fade moves between the input and the split when the width leaves or returns to 0.
+            const float blendTarget = widthAmount > 0.001f ? 1.0f : 0.0f;
+            if (widthBlend_ < 0.0f) widthBlend_ = blendTarget;
+            widthBlend_ = std::clamp(blendTarget, widthBlend_ - widthFadeStep_, widthBlend_ + widthFadeStep_);
+            const float midIn = 0.5f * (channels[0][sample] + channels[1][sample]);
+            const float sideIn = 0.5f * (channels[0][sample] - channels[1][sample]);
+            const float midLow = widthMidLp_[1].process(widthMidLp_[0].process(midIn));
+            const float midHigh = widthMidHp_[1].process(widthMidHp_[0].process(midIn));
+            const float sideLow = widthSideLp_[1].process(widthSideLp_[0].process(sideIn));
+            const float sideHigh = widthSideHp_[1].process(widthSideHp_[0].process(sideIn));
+            float decorrelated = midHigh;
+            std::ranges::for_each(widthAllpass_, [&](ThiranSchroederStage& stage) {
+                decorrelated = stage.process(decorrelated);
+            });
+            const float midOut = midLow + midHigh;
+            const float sideOut = sideLow * (1.0f - widthAmount) + sideHigh + decorrelated * widthAmount * 0.62f;
+            channels[0][sample] = std::lerp(channels[0][sample], midOut + sideOut, widthBlend_);
+            channels[1][sample] = std::lerp(channels[1][sample], midOut - sideOut, widthBlend_);
         }
         {
             float dummyRight = channels[0][sample];
