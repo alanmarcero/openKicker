@@ -1,5 +1,9 @@
 # Changelog
 
+## v3.13.3
+
+- Headless right-click and Alt-click toolbar verification keeps its test buttons inside the visible window bounds.
+
 ## v3.13.2
 
 - The README lists the four transient sources and the real waveform view span, and no longer names an openEDMKick zip that no release holds.
