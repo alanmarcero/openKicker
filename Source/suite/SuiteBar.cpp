@@ -24,13 +24,12 @@ void styleTool(juce::TextButton& button, const juce::String& id, const juce::Str
 DragExportButton::DragExportButton(const juce::String& text) : MidiActionButton(text) {}
 
 void DragExportButton::mouseDown(const juce::MouseEvent& event) {
-    if (event.mods.isPopupMenu()) return;
     dragged_ = false;
     MidiActionButton::mouseDown(event);
 }
 
 void DragExportButton::mouseDrag(const juce::MouseEvent& event) {
-    if (event.mods.isPopupMenu() || dragged_ || event.getDistanceFromDragStart() < 8 || !onRender) return;
+    if (popupClick_ || dragged_ || event.getDistanceFromDragStart() < 8 || !onRender) return;
     dragged_ = true;
     const auto file = onRender();
     if (!file.existsAsFile()) return;
@@ -121,6 +120,8 @@ PresetBrowser::PresetBrowser(std::vector<juce::String> factoryNames)
     title_.setFont(juce::FontOptions(16.0f, juce::Font::bold));
     title_.setColour(juce::Label::textColourId, kText);
     search_.setComponentID("presetSearch");
+    search_.setTitle("Search presets");
+    search_.setTooltip("Filter factory and saved presets by name.");
     search_.setTextToShowWhenEmpty("Search presets", kTextDim);
     search_.setColour(juce::TextEditor::backgroundColourId, kInk);
     search_.setColour(juce::TextEditor::textColourId, kText);
@@ -131,8 +132,13 @@ PresetBrowser::PresetBrowser(std::vector<juce::String> factoryNames)
             loadRow(0);
         }
     };
-    search_.onEscapeKey = [this] { setVisible(false); };
+    search_.onEscapeKey = [this] {
+        if (clearSearchIfNotEmpty()) return;
+        setVisible(false);
+    };
     name_.setComponentID("presetName");
+    name_.setTitle("Preset name");
+    name_.setTooltip("Name used when saving or renaming a user preset.");
     name_.setTextToShowWhenEmpty("Preset name", kTextDim);
     name_.setColour(juce::TextEditor::backgroundColourId, kInk);
     name_.setColour(juce::TextEditor::textColourId, kText);
@@ -288,6 +294,7 @@ void PresetBrowser::paintListBoxItem(int row, juce::Graphics& g, int width, int 
 }
 
 void PresetBrowser::listBoxItemClicked(int row, const juce::MouseEvent& event) {
+    if (event.mods.isPopupMenu() || event.mods.isAltDown()) return;
     if (row < 0 || row >= rowCount()) return;
     selected_ = row;
     name_.setText(entries_[static_cast<size_t>(row)].name, juce::dontSendNotification);
@@ -312,8 +319,16 @@ void PresetBrowser::visibilityChanged() {
     disarm();
 }
 
+bool PresetBrowser::clearSearchIfNotEmpty() {
+    if (search_.getText().isEmpty()) return false;
+    search_.clear();
+    refresh();
+    return true;
+}
+
 bool PresetBrowser::keyPressed(const juce::KeyPress& key) {
     if (key == juce::KeyPress::escapeKey) {
+        if (clearSearchIfNotEmpty()) return true;
         setVisible(false);
         return true;
     }

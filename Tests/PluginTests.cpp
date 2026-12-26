@@ -1886,3 +1886,34 @@ TEST_CASE("Restored toggles report exactly on or off", "[plugin][state]") {
     processor.setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
     for (auto* toggle : toggles) CHECK(toggle->getValue() == 1.0f);
 }
+
+TEST_CASE("Value menu includes 0.0 dB on asymmetric output gain and Alt-drag on Drag hit never renders",
+          "[plugin][ui][menus][drag]") {
+    juce::ScopedJuceInitialiser_GUI gui;
+    OpenEdmKickProcessor processor;
+    std::vector<float> values;
+    const auto menu = processor.routing().valueMenu(openedmkick::params::kOutput, values);
+    juce::StringArray items;
+    juce::PopupMenu::MenuItemIterator it(menu);
+    while (it.next())
+        items.add(it.getItem().text);
+    CHECK(items.contains("0.0 dB"));
+
+    int renders = 0;
+    suite::DragExportButton dragBtn("Drag hit");
+    dragBtn.setSize(100, 40);
+    dragBtn.onRender = [&] {
+        ++renders;
+        return juce::File();
+    };
+    const auto now = juce::Time::getCurrentTime();
+    const auto altMods = juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::altModifier;
+    const juce::MouseEvent down(juce::Desktop::getInstance().getMainMouseSource(), { 10.0f, 10.0f }, altMods,
+                                0, 0, 0, 0, 0, &dragBtn, &dragBtn, now, { 10.0f, 10.0f }, now, 1, false);
+    const juce::MouseEvent drag(juce::Desktop::getInstance().getMainMouseSource(), { 30.0f, 10.0f }, altMods,
+                                0, 0, 0, 0, 0, &dragBtn, &dragBtn, now, { 10.0f, 10.0f }, now, 1, false);
+    dragBtn.mouseDown(down);
+    dragBtn.mouseDrag(drag);
+    dragBtn.mouseUp(drag);
+    CHECK(renders == 0);
+}

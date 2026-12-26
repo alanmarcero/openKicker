@@ -68,6 +68,7 @@ public:
     void resized() override;
     void paint(juce::Graphics& g) override;
     void visibilityChanged() override;
+    bool clearSearchIfNotEmpty();
     bool keyPressed(const juce::KeyPress& key) override;
 
     std::function<juce::MemoryBlock()> captureState;

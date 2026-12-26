@@ -11,6 +11,7 @@ namespace openedmkick::ui {
 class KickWaveformView final : public juce::Component, private juce::Timer {
 public:
     explicit KickWaveformView(OpenEdmKickProcessor& processor);
+    ~KickWaveformView() override;
     void paint(juce::Graphics& g) override;
 
 private:
@@ -24,6 +25,7 @@ private:
 class PeakMeter final : public juce::Component, public juce::SettableTooltipClient, private juce::Timer {
 public:
     explicit PeakMeter(OpenEdmKickProcessor& processor);
+    ~PeakMeter() override;
     void paint(juce::Graphics& g) override;
     void mouseDown(const juce::MouseEvent&) override;
 
@@ -100,6 +102,7 @@ private:
 class EffectsPanel final : public juce::Component, private juce::Timer {
 public:
     explicit EffectsPanel(OpenEdmKickProcessor& processor);
+    ~EffectsPanel() override;
     void paint(juce::Graphics& g) override;
     void resized() override;
     void setAdvancedMode(bool advanced);

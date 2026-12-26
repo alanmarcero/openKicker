@@ -32,6 +32,7 @@ ParameterControl::ParameterControl(Apvts& state, juce::String id, juce::Componen
     startTimerHz(25);
 }
 ParameterControl::~ParameterControl() {
+    stopTimer();
     owner_.removeMouseListener(this);
     if (attachChildren_) {
         std::ranges::for_each(owner_.getChildren(), [this](juce::Component* child) {
@@ -49,6 +50,7 @@ void ParameterControl::mouseDown(const juce::MouseEvent& event) {
     menu.addSubMenu("MIDI CC", routing.midiMenu(id_));
     menu.addSubMenu("Value", routing.valueMenu(id_, valueItems));
     menu.addItem(201, "Reset to default");
+    menu.addItem(202, "Enter Value...");
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this),
         [safe = juce::Component::SafePointer<ParameterControl>(this), values = std::move(valueItems)](int selected) {
             if (safe == nullptr || selected == 0) return;
@@ -61,9 +63,17 @@ void ParameterControl::mouseDown(const juce::MouseEvent& event) {
             if (selected == 200) model.setLocked(safe->id_, !model.isLocked(safe->id_));
             if (selected == 201) {
                 auto* parameter = safe->state_.getParameter(safe->id_);
+                const float defaultNorm = parameter->getDefaultValue();
+                model.manualValue(safe->id_, parameter->convertFrom0to1(defaultNorm));
                 parameter->beginChangeGesture();
-                parameter->setValueNotifyingHost(parameter->getDefaultValue());
+                parameter->setValueNotifyingHost(defaultNorm);
                 parameter->endChangeGesture();
+            }
+            if (selected == 202) {
+                model.promptDirectValueEntry(safe->id_, *safe, [safe] {
+                    if (safe != nullptr) safe->refresh();
+                });
+                return;
             }
             safe->refresh();
         });
@@ -492,6 +502,8 @@ void DualEqKnob::FreqReadout::mouseDown(const juce::MouseEvent& event) {
         menu.addItem(2000, "Lock Param", true, routing.isLocked(owner_.freqId_));
         menu.addSubMenu("MIDI CC", routing.midiMenu(owner_.freqId_));
         menu.addSubMenu("Value", routing.valueMenu(owner_.freqId_, valueItems));
+        menu.addItem(2001, "Reset to default");
+        menu.addItem(2002, "Enter Value...");
         menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this),
             [safe = juce::Component::SafePointer<FreqReadout>(this), minMidi, maxMidi,
              values = std::move(valueItems)](int itemId) {
@@ -500,6 +512,27 @@ void DualEqKnob::FreqReadout::mouseDown(const juce::MouseEvent& event) {
                 auto& model = static_cast<OpenEdmKickProcessor&>(owner.state_.processor).routing();
                 if (itemId == 2000) {
                     model.setLocked(owner.freqId_, !model.isLocked(owner.freqId_));
+                    return;
+                }
+                if (itemId == 2001) {
+                    if (auto* p = owner.state_.getParameter(owner.freqId_); p != nullptr && owner.freqAttachment_ != nullptr) {
+                        const float defHz = p->convertFrom0to1(p->getDefaultValue());
+                        owner.freqHz_ = defHz;
+                        model.manualValue(owner.freqId_, defHz);
+                        owner.freqAttachment_->setValueAsCompleteGesture(defHz);
+                        owner.updateFreqReadoutText();
+                        owner.repaint();
+                    }
+                    return;
+                }
+                if (itemId == 2002) {
+                    model.promptDirectValueEntry(owner.freqId_, *safe, [safe] {
+                        if (safe == nullptr) return;
+                        auto& eq = safe->owner_;
+                        eq.freqHz_ = static_cast<OpenEdmKickProcessor&>(eq.state_.processor).routing().displayValue(eq.freqId_);
+                        eq.updateFreqReadoutText();
+                        eq.repaint();
+                    });
                     return;
                 }
                 if (model.applyMenuChoice(owner.freqId_, itemId)

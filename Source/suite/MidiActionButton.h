@@ -18,7 +18,10 @@ public:
         if (!popupClick_) juce::TextButton::mouseUp(event);
         popupClick_ = false;
     }
-private:
+    void mouseDoubleClick(const juce::MouseEvent& event) override {
+        if (!event.mods.isPopupMenu() && !event.mods.isAltDown()) juce::TextButton::mouseDoubleClick(event);
+    }
+protected:
     bool popupClick_ = false;
 };
 }

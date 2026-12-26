@@ -27,6 +27,7 @@ bool writeStereoWav(const juce::File& file, const juce::AudioBuffer<float>& buff
     const int bytesPerSample = depth / 8;
     const auto dataBytes = static_cast<uint32_t>(buffer.getNumSamples() * channels * bytesPerSample);
     file.getParentDirectory().createDirectory();
+    if (file.existsAsFile()) file.deleteFile();
     auto stream = file.createOutputStream();
     if (stream == nullptr) return false;
     stream->setPosition(0);
