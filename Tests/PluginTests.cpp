@@ -1917,3 +1917,139 @@ TEST_CASE("Value menu includes 0.0 dB on asymmetric output gain and Alt-drag on 
     dragBtn.mouseUp(drag);
     CHECK(renders == 0);
 }
+
+TEST_CASE("Every parameter round-trips formatted text, parses plain zero, and ignores Cmd+Z during active text edits",
+          "[plugin][parameters][keyboard]") {
+    juce::ScopedJuceInitialiser_GUI gui;
+    OpenEdmKickProcessor processor;
+    const std::array<float, 5> stops{ 0.0f, 0.25f, 0.5f, 0.75f, 1.0f };
+    std::ranges::for_each(processor.getParameters(), [&](juce::AudioProcessorParameter* rawParam) {
+        auto* param = dynamic_cast<juce::RangedAudioParameter*>(rawParam);
+        REQUIRE(param != nullptr);
+        CAPTURE(param->getParameterID());
+        const auto defText = param->getText(param->getDefaultValue(), 64);
+        CHECK(param->getText(param->getValueForText(defText), 64) == defText);
+        std::ranges::for_each(stops, [&](float stop) {
+            const auto text = param->getText(stop, 64);
+            CAPTURE(stop, text);
+            CHECK(param->getText(param->getValueForText(text), 64) == text);
+        });
+    });
+
+    const auto textAfterParse = [&](const char* id, const juce::String& input) {
+        auto* param = processor.parameters.getParameter(id);
+        REQUIRE(param != nullptr);
+        return param->getText(param->getValueForText(input), 64);
+    };
+    CHECK(textAfterParse(openedmkick::params::kOutput, "0") == "0.0 dB");
+    CHECK(textAfterParse(openedmkick::params::kOutput, "-6") == "-6.0 dB");
+    CHECK(textAfterParse(openedmkick::params::kEqLowDb, "0") == "0.0 dB");
+    CHECK(textAfterParse(openedmkick::params::kCeiling, "0") == "0.0 dB");
+    CHECK(textAfterParse(openedmkick::params::kAttackMs, "0.15 ms") == "0.15 ms");
+    CHECK(textAfterParse(openedmkick::params::kAttackMs, "0.05 ms") == "0.05 ms");
+    CHECK(textAfterParse(openedmkick::params::kSubLevel, "50%") == "50%");
+    CHECK(textAfterParse(openedmkick::params::kDistTone, "0") == "0%");
+    CHECK(textAfterParse(openedmkick::params::kHighPass, "Off") == "Off");
+    CHECK(textAfterParse(openedmkick::params::kLowPass, "Off") == "Off");
+    CHECK(textAfterParse(openedmkick::params::kKnockHz, "100 Hz") == "100 Hz");
+    CHECK(textAfterParse(openedmkick::params::kClickHz, "1.5 kHz") == "1.50 kHz");
+    CHECK(textAfterParse(openedmkick::params::kEqLowFreq, "Cb2") == "B1");
+
+    std::unique_ptr<juce::AudioProcessorEditor> editor(processor.createEditor());
+    REQUIRE(editor != nullptr);
+    auto* out = processor.parameters.getParameter(openedmkick::params::kOutput);
+    REQUIRE(out != nullptr);
+    out->beginChangeGesture();
+    out->setValueNotifyingHost(out->convertTo0to1(-4.0f));
+    out->endChangeGesture();
+
+    juce::Label inlineEdit;
+    inlineEdit.setEditable(true);
+    inlineEdit.setBounds(0, 0, 40, 20);
+    editor->addAndMakeVisible(inlineEdit);
+    inlineEdit.showEditor();
+    REQUIRE(inlineEdit.isBeingEdited());
+    CHECK_FALSE(editor->keyPressed(juce::KeyPress('z', juce::ModifierKeys::commandModifier, 0)));
+    CHECK(out->getText(out->getValue(), 64) == "-4.0 dB");
+
+    inlineEdit.hideEditor(true);
+    CHECK(editor->keyPressed(juce::KeyPress('z', juce::ModifierKeys::commandModifier, 0)));
+    CHECK(out->getText(out->getValue(), 64) == "0.0 dB");
+
+    out->setValueNotifyingHost(out->getDefaultValue());
+    const float defaultOutDb = out->convertFrom0to1(out->getDefaultValue());
+    processor.routing().assignCc(openedmkick::params::kOutput, 21);
+    processor.routing().applyCc(21, 127);
+    REQUIRE(processor.routing().displayValue(openedmkick::params::kOutput) > defaultOutDb);
+    processor.routing().manualValue(openedmkick::params::kOutput, defaultOutDb);
+    CHECK(juce::approximatelyEqual(processor.routing().displayValue(openedmkick::params::kOutput), defaultOutDb));
+}
+
+TEST_CASE("Capture Wave 2 high-resolution renders across pages, modes, and sizes", "[preview][screenshots]") {
+    const auto dirPath = juce::SystemStats::getEnvironmentVariable("OEK_WAVE2_RENDERS", {});
+    if (dirPath.isEmpty()) SKIP("Set OEK_WAVE2_RENDERS to capture high-res snapshots");
+    juce::ScopedJuceInitialiser_GUI gui;
+    const juce::File outDir(dirPath);
+    REQUIRE(outDir.createDirectory().wasOk());
+
+    OpenEdmKickProcessor processor;
+    std::unique_ptr<juce::AudioProcessorEditor> editor(processor.createEditor());
+    REQUIRE(editor != nullptr);
+
+    const auto findBtn = [&](const juce::String& text) -> juce::Button* {
+        juce::Button* match = nullptr;
+        const auto walk = [&](const auto& self, juce::Component& parent) -> void {
+            if (match != nullptr) return;
+            std::ranges::for_each(parent.getChildren(), [&](juce::Component* child) {
+                if (match != nullptr || !child->isVisible()) return;
+                if (auto* btn = dynamic_cast<juce::Button*>(child);
+                    btn != nullptr && (btn->getButtonText() == text || btn->getComponentID() == text)) {
+                    match = btn;
+                    return;
+                }
+                self(self, *child);
+            });
+        };
+        walk(walk, *editor);
+        return match;
+    };
+    const auto press = [&](const juce::String& text) {
+        auto* btn = findBtn(text);
+        REQUIRE(btn != nullptr);
+        auto* target = static_cast<juce::Component*>(btn);
+        const auto pos = target->getLocalBounds().getCentre().toFloat();
+        const auto now = juce::Time::getCurrentTime();
+        const juce::MouseEvent ev(juce::Desktop::getInstance().getMainMouseSource(), pos,
+                                  juce::ModifierKeys::leftButtonModifier, 1, 0, 0, 0, 0,
+                                  target, target, now, pos, now, 1, false);
+        target->mouseDown(ev);
+        target->mouseUp(ev);
+    };
+    const auto save = [&](const juce::String& name) {
+        const auto image = editor->createComponentSnapshot(editor->getLocalBounds(), true, 2.0f);
+        REQUIRE(image.isValid());
+        const auto file = outDir.getChildFile(name);
+        file.deleteFile();
+        auto stream = file.createOutputStream();
+        REQUIRE(stream != nullptr);
+        REQUIRE(juce::PNGImageFormat().writeImageToStream(image, *stream));
+    };
+
+    const std::array<std::pair<int, int>, 2> sizes{ { { 900, 570 }, { 1080, 764 } } };
+    std::ranges::for_each(sizes, [&](const auto& sz) {
+        editor->setSize(sz.first, sz.second);
+        const auto tag = juce::String(sz.first) + "x" + juce::String(sz.second);
+        std::ranges::for_each(std::array<bool, 2>{ false, true }, [&](bool adv) {
+            auto* toggle = findBtn("Advanced controls");
+            REQUIRE(toggle != nullptr);
+            if (toggle->getToggleState() != adv) press("Advanced controls");
+            press("Kick");
+            save("Kick-" + juce::String(adv ? "adv-" : "ess-") + tag + ".png");
+            press("Effects");
+            save("Effects-" + juce::String(adv ? "adv-" : "ess-") + tag + ".png");
+        });
+        press("Library");
+        save("Library-" + tag + ".png");
+        press("Library");
+    });
+}

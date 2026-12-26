@@ -36,13 +36,8 @@ const Format kFormatMidi{ [](float value, int) { return juce::String(juce::round
 const Format kFormatKey{ kFormatMidi.toText, [](const juce::String& text) {
     const auto trimmed = text.trim();
     if (trimmed.isEmpty()) return 0.0f;
-    const int semitone = juce::String("C D EF G A B").indexOfIgnoreCase(trimmed.substring(0, 1));
-    if (semitone < 0) return trimmed.getFloatValue();
-    const auto afterLetter = trimmed.substring(1);
-    const int sharp = afterLetter.startsWithChar('#') ? 1 : 0;
-    const int flat = afterLetter.startsWithChar('b') ? 1 : 0;
-    const int octave = afterLetter.substring(sharp + flat).getIntValue();
-    return static_cast<float>((octave + 1) * 12 + semitone + sharp - flat);
+    if (const auto midi = ::suite::eq::parseNoteMidi(trimmed)) return static_cast<float>(*midi);
+    return trimmed.getFloatValue();
 } };
 const Format kFormatPercent{ [](float value, int) { return juce::String(juce::roundToInt(value * 100.0f)) + "%"; }, kParsePercent };
 const Format kFormatBipolar{ [](float value, int) {
@@ -54,15 +49,20 @@ const Format kFormatPan{ [](float value, int) {
     if (percent == 0) return juce::String("C");
     return juce::String(std::abs(percent)) + (percent < 0 ? " L" : " R");
 }, [](const juce::String& text) {
-    const float amount = std::abs(text.getFloatValue()) / 100.0f;
-    if (text.containsIgnoreCase("l")) return -amount;
-    if (text.containsIgnoreCase("r")) return amount;
-    return text.getFloatValue() / 100.0f;
+    const auto trimmed = text.trim();
+    if (trimmed.equalsIgnoreCase("c") || trimmed.equalsIgnoreCase("center") || trimmed.equalsIgnoreCase("centre"))
+        return 0.0f;
+    const float amount = std::abs(trimmed.trimCharactersAtStart("lLrR+ \t").getFloatValue()) / 100.0f;
+    if (trimmed.containsIgnoreCase("l")) return -amount;
+    if (trimmed.containsIgnoreCase("r")) return amount;
+    return trimmed.getFloatValue() / 100.0f;
 } };
 const Format kFormatMs{ [](float ms, int) {
     if (std::round(ms) >= 1000.0f) return juce::String(ms / 1000.0f, 2) + " s";
     if (std::round(ms * 10.0f) >= 100.0f) return juce::String(juce::roundToInt(ms)) + " ms";
-    return juce::String(ms, 1) + " ms";
+    const bool hasHundredths = ms > 0.0f && ms < 0.995f
+        && std::abs(ms * 10.0f - std::round(ms * 10.0f)) >= 0.005f;
+    return juce::String(ms, hasHundredths ? 2 : 1) + " ms";
 }, [](const juce::String& text) {
     const auto unit = text.trim();
     const bool seconds = unit.endsWithIgnoreCase("s") && !unit.endsWithIgnoreCase("ms");

@@ -31,6 +31,25 @@ void styleTab(juce::TextButton& button, const juce::String& id) {
     button.setTooltip("Open the " + button.getButtonText() + " workspace.");
 }
 
+bool hasActiveTextEditor(const juce::Component& root) {
+    if (const auto* focused = juce::Component::getCurrentlyFocusedComponent();
+        focused != nullptr && (focused == &root || root.isParentOf(focused))) {
+        if (dynamic_cast<const juce::TextEditor*>(focused) != nullptr
+            || focused->findParentComponentOfClass<juce::TextEditor>() != nullptr)
+            return true;
+    }
+    const auto hasEditingLabel = [](const auto& self, const juce::Component& parent) -> bool {
+        return std::ranges::any_of(parent.getChildren(), [&](const juce::Component* child) {
+            if (!child->isVisible())
+                return false;
+            if (const auto* label = dynamic_cast<const juce::Label*>(child); label != nullptr && label->isBeingEdited())
+                return true;
+            return self(self, *child);
+        });
+    };
+    return hasEditingLabel(hasEditingLabel, root);
+}
+
 } // namespace
 
 class MidiActionBinding final : private juce::MouseListener {
@@ -415,6 +434,7 @@ bool OpenEdmKickEditor::keyPressed(const juce::KeyPress& key) {
             return true;
         }
     }
+    if (hasActiveTextEditor(*this)) return false;
     const int code = key.getKeyCode();
     if (key.getModifiers().isCommandDown() && (code == 'z' || code == 'Z')) {
         if (key.getModifiers().isShiftDown()) processor_.redo();
