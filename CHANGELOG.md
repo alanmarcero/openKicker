@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.13.4
+
+- Preserved sub-millisecond `0.15 ms` attack precision and `L40`/`R40` pan parsing in parameter text entry, and fixed enharmonic octave-crossing note parsing (`Cb2` -> `B1`, `B#1` -> `C2`).
+- Exposed `Enter Value...` on `ParameterControl` and `DualEqKnob` frequency readouts, widened `A>B` to 42 px, and truncated existing temporary WAV files before drag export.
+- Cleared active MIDI CC overrides when resetting a parameter whose host value is already at default, and guarded keyboard shortcuts while a text field has focus.
+
 ## v3.13.3
 
 - Headless right-click and Alt-click toolbar verification keeps its test buttons inside the visible window bounds.
