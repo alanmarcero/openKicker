@@ -22,6 +22,7 @@ public:
     bool applyMenuChoice(const juce::String&, int);
     juce::PopupMenu valueMenu(const juce::String&, std::vector<float>&, int firstId = 20000) const;
     bool applyValueMenuChoice(const juce::String&, int, const std::vector<float>&, int firstId = 20000);
+    void promptDirectValueEntry(juce::String id, juce::Component& anchor, std::function<void()> onApplied = {});
     std::function<void()> onActionAssigned;
     void assignActionCc(const juce::String&, int);
     int actionAssignment(const juce::String&) const;

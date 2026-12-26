@@ -70,6 +70,8 @@ KickWaveformView::KickWaveformView(OpenEdmKickProcessor& processor) : processor_
     timerCallback();
 }
 
+KickWaveformView::~KickWaveformView() { stopTimer(); }
+
 void KickWaveformView::timerCallback() {
     // Render the Drag hit again only when one of its inputs changed.
     std::vector<float> inputs;
@@ -259,6 +261,7 @@ void KickSynthPanel::refreshActivity() {
 }
 
 KickSynthPanel::~KickSynthPanel() {
+    stopTimer();
     ampEnabled_.button().getToggleStateValue().removeListener(this);
 }
 
@@ -366,6 +369,8 @@ PeakMeter::PeakMeter(OpenEdmKickProcessor& processor) : processor_(processor) {
     startTimerHz(30);
 }
 
+PeakMeter::~PeakMeter() { stopTimer(); }
+
 void PeakMeter::timerCallback() {
     const float peakDb = juce::Decibels::gainToDecibels(processor_.displayPeak.exchange(0.0f), -100.0f);
     const double now = juce::Time::getMillisecondCounterHiRes();
@@ -378,7 +383,8 @@ void PeakMeter::timerCallback() {
     repaint();
 }
 
-void PeakMeter::mouseDown(const juce::MouseEvent&) {
+void PeakMeter::mouseDown(const juce::MouseEvent& event) {
+    if (event.mods.isPopupMenu() || event.mods.isAltDown()) return;
     clipped_ = false;
     repaint();
 }
@@ -555,5 +561,7 @@ void EffectsPanel::resized() {
     layoutRow(cards[3], { &reverbSize_, &reverbDecay_, &reverbDamp_, &reverbGate_, &reverbMix_ });
     layoutRow(cards[4], { &highPass_, &highPassVel_, &lowPass_, &lowPassVel_ });
 }
+
+EffectsPanel::~EffectsPanel() { stopTimer(); }
 
 } // namespace openedmkick::ui

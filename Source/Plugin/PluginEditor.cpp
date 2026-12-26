@@ -198,6 +198,8 @@ OpenEdmKickEditor::OpenEdmKickEditor(OpenEdmKickProcessor& processorToEdit)
 }
 
 OpenEdmKickEditor::~OpenEdmKickEditor() {
+    stopTimer();
+    juce::PopupMenu::dismissAllActiveMenus();
     synthPanel_.removeMouseListener(this);
     effectsPanel_.removeMouseListener(this);
     workspace_.setViewedComponent(nullptr);
@@ -306,20 +308,26 @@ void OpenEdmKickEditor::togglePatchLibrary() {
         cb.onPastePatch = [this] { processor_.pastePatchFromClipboard(); syncPresetBox(); };
         cb.onImportFiles = [this] {
             fileChooser_ = std::make_unique<juce::FileChooser>("Import openKicker Presets / Pack", juce::File(), "*.oekpreset;*.fxp;*.zip");
+            const juce::Component::SafePointer<OpenEdmKickEditor> safeThis(this);
             fileChooser_->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles
                                       | juce::FileBrowserComponent::canSelectMultipleItems,
-                [this](const juce::FileChooser& fc) {
-                    for (const auto& f : fc.getResults()) processor_.importPatchFile(f);
-                    syncPresetBox();
-                    if (patchBrowser_ != nullptr) patchBrowser_->reload();
+                [safeThis](const juce::FileChooser& fc) {
+                    if (safeThis == nullptr) return;
+                    std::ranges::for_each(fc.getResults(), [safeThis](const juce::File& f) {
+                        safeThis->processor_.importPatchFile(f);
+                    });
+                    safeThis->syncPresetBox();
+                    if (safeThis->patchBrowser_ != nullptr) safeThis->patchBrowser_->reload();
                 });
         };
         cb.onExportZip = [this] {
             fileChooser_ = std::make_unique<juce::FileChooser>("Export openKicker Patch Pack (.zip)", juce::File(), "*.zip");
+            const juce::Component::SafePointer<OpenEdmKickEditor> safeThis(this);
             fileChooser_->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles,
-                [this](const juce::FileChooser& fc) {
+                [safeThis](const juce::FileChooser& fc) {
+                    if (safeThis == nullptr) return;
                     const auto dest = fc.getResult();
-                    if (dest != juce::File()) processor_.exportPatchPackZip(dest);
+                    if (dest != juce::File()) safeThis->processor_.exportPatchPackZip(dest);
                 });
         };
         cb.onCreateUserBank = [this](const juce::String& n) {
@@ -394,6 +402,10 @@ void OpenEdmKickEditor::syncPresetBox() {
 
 bool OpenEdmKickEditor::keyPressed(const juce::KeyPress& key) {
     if (key == juce::KeyPress::escapeKey) {
+        if (patchBrowser_ != nullptr && patchBrowser_->isVisible() && patchBrowser_->clearSearchIfNotEmpty())
+            return true;
+        if (presetBrowser_.isVisible() && presetBrowser_.clearSearchIfNotEmpty())
+            return true;
         bool closed = false;
         if (patchBrowser_ != nullptr && patchBrowser_->isVisible()) { patchBrowser_->setVisible(false); closed = true; }
         if (settingsDialog_ != nullptr && settingsDialog_->isVisible()) { settingsDialog_->setVisible(false); closed = true; }
