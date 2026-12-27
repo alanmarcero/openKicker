@@ -480,7 +480,9 @@ TEST_CASE("Editor toolbar exposes Panic, Library, Setup overlays and HoverInfoBa
     REQUIRE(findId(*editor, "panic") != nullptr);
     REQUIRE(findId(*editor, "library") != nullptr);
     REQUIRE(findId(*editor, "settings") != nullptr);
-    REQUIRE(findId(*editor, "hoverInfoBar") != nullptr);
+    auto* hoverBar = dynamic_cast<suite::HoverInfoBar*>(findId(*editor, "hoverInfoBar"));
+    REQUIRE(hoverBar != nullptr);
+    CHECK(hoverBar->versionText() == "v" JucePlugin_VersionString);
 
     kickEd->togglePatchLibrary();
     auto* lib = findId(*editor, "patchLibraryOverlay");

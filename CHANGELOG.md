@@ -1,5 +1,9 @@
 # Changelog
 
+## v3.13.6
+
+- Moved the plugin version readout from the top-left header to the bottom-right corner of the docked hover info bar, clear of hover text and the resize grip.
+
 ## v3.13.5
 
 - Raised polyphonic voice capacity to 24 voices for both held kick notes and click sample playback while preserving mono, retrigger, and audition slot behavior.

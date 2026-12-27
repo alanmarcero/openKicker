@@ -483,9 +483,6 @@ void OpenEdmKickEditor::paint(juce::Graphics& g) {
     g.setFont(titleFont);
     const int titleWidth = juce::GlyphArrangement::getStringWidthInt(titleFont, "openKicker");
     g.drawText("openKicker", 72, 12, titleWidth + 2, 30, juce::Justification::centredLeft);
-    g.setColour(theme::kText.withAlpha(0.75f));
-    g.setFont(juce::FontOptions(14.0f, juce::Font::bold));
-    g.drawText("v" JucePlugin_VersionString, 72 + titleWidth + 8, 17, 58, 24, juce::Justification::centredLeft);
     g.setColour(theme::kTextDim);
     g.setFont(juce::FontOptions(13.0f));
     g.drawText("Tuned drum synthesizer", 73, 40, 175, 18, juce::Justification::centredLeft);
