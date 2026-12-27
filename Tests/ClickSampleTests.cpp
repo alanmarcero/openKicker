@@ -1,10 +1,13 @@
 #include "ClickSample.h"
 #include "KickEngine.h"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <cmath>
 #include <numbers>
 #include <numeric>
+#include <ranges>
 #include <vector>
 
 namespace core = openedmkick::core;
@@ -85,6 +88,31 @@ TEST_CASE("Sample click pitch, start, level, and high-pass change playback", "[c
     const double openEnergy = std::inner_product(open.begin(), open.end(), open.begin(), 0.0);
     const double filteredEnergy = std::inner_product(filtered.begin(), filtered.end(), filtered.begin(), 0.0);
     REQUIRE(filteredEnergy < openEnergy * 0.55);
+}
+
+TEST_CASE("Click sample player layers 24 simultaneous voices cleanly without stealing", "[click-sample][polyphony]") {
+    std::vector<float> sine(512, 0.0f);
+    std::ranges::for_each(std::views::iota(size_t{ 0 }, sine.size()), [&](size_t index) {
+        sine[index] = std::sin(2.0f * std::numbers::pi_v<float> * 440.0f * static_cast<float>(index) / 44100.0f);
+    });
+
+    core::ClickSamplePlayer player;
+    player.prepare(44100.0);
+    player.setSource(sine.data(), static_cast<int>(sine.size()), 44100.0);
+
+    player.trigger(0.0f, 0.0f, 0.04f, 20.0f);
+    const auto single = renderPlayer(player, 256);
+    const float singlePeak = peakOf(single);
+    REQUIRE(singlePeak > 0.01f);
+
+    player.stop();
+    std::ranges::for_each(std::views::iota(0, core::ClickSamplePlayer::kVoices), [&](int) {
+        player.trigger(0.0f, 0.0f, 0.04f, 20.0f);
+    });
+    const auto layered = renderPlayer(player, 256);
+
+    REQUIRE(std::ranges::all_of(layered, [](float sample) { return std::isfinite(sample); }));
+    REQUIRE_THAT(peakOf(layered), Catch::Matchers::WithinAbs(singlePeak * static_cast<float>(core::ClickSamplePlayer::kVoices), 1.0e-3f));
 }
 
 

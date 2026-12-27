@@ -659,6 +659,45 @@ TEST_CASE("Mono mode never stacks held or consecutive kick voices", "[engine][mo
     REQUIRE(engine.activeNoteCount() == 0);
 }
 
+TEST_CASE("Polyphonic held mode renders 24 simultaneous kick notes cleanly without stealing", "[engine][polyphony]") {
+    core::KickEngine engine;
+    engine.prepare(48000.0);
+    core::EngineSettings settings{};
+    settings.synth.ampEnabled = true;
+    settings.synth.ampAttackMs = 0.0f;
+    settings.synth.ampDecayMs = 0.0f;
+    settings.synth.ampSustain = 1.0f;
+    settings.synth.ampReleaseMs = 0.0f;
+    settings.monoMode = false;
+
+    std::vector<core::MidiInputEvent> chord;
+    chord.reserve(core::KickEngine::kMaxPolyphony);
+    std::ranges::for_each(std::views::iota(0, core::KickEngine::kMaxPolyphony), [&](int offset) {
+        chord.emplace_back(core::MidiTrigger{ 0, 36 + offset, 0.8f, false, 1 });
+    });
+
+    std::array<std::vector<float>, 2> stereo{ std::vector<float>(256, 0.0f), std::vector<float>(256, 0.0f) };
+    std::array<float*, 2> channels{ stereo[0].data(), stereo[1].data() };
+    engine.process(settings, { 128.0, 0.0, 4.0, true }, {}, channels.data(), 2, 256, {}, chord);
+
+    REQUIRE(engine.activeNoteCount() == core::KickEngine::kMaxPolyphony);
+    REQUIRE(std::ranges::all_of(stereo[0], [](float sample) { return std::isfinite(sample); }));
+    REQUIRE(std::ranges::all_of(stereo[1], [](float sample) { return std::isfinite(sample); }));
+    REQUIRE(std::ranges::any_of(stereo[0], [](float sample) { return std::abs(sample) > 0.05f; }));
+
+    // Releasing the oldest note drops activeNoteCount by 1 only if it was never stolen.
+    const std::array<core::MidiInputEvent, 1> releaseFirst{ core::MidiNoteOff{ 0, 36, 1 } };
+    engine.process(settings, { 128.0, 0.01, 4.0, true }, {}, channels.data(), 2, 64, {}, releaseFirst);
+    REQUIRE(engine.activeNoteCount() == core::KickEngine::kMaxPolyphony - 1);
+
+    const std::array<core::MidiInputEvent, 2> overflowNotes{
+        core::MidiTrigger{ 0, 36 + core::KickEngine::kMaxPolyphony, 0.8f, false, 1 },
+        core::MidiTrigger{ 16, 37 + core::KickEngine::kMaxPolyphony, 0.8f, false, 1 }
+    };
+    engine.process(settings, { 128.0, 0.02, 4.0, true }, {}, channels.data(), 2, 64, {}, overflowNotes);
+    REQUIRE(engine.activeNoteCount() == core::KickEngine::kMaxPolyphony);
+}
+
 
 
 TEST_CASE("Synced reverse hits play while the host is stopped and end when it stops", "[engine][effects]") {

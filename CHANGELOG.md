@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.13.5
+
+- Raised polyphonic voice capacity to 24 voices for both held kick notes and click sample playback while preserving mono, retrigger, and audition slot behavior.
+- Excluded Python host processes (`python`, `python3`, `pythonw`) from overwriting saved last-session state.
+- Hardened the Windows CI workflow to verify the built Release VST3 binary exists and is non-empty before `pluginval` validation and packaging.
+
 ## v3.13.4
 
 - Preserved sub-millisecond `0.15 ms` attack precision and `L40`/`R40` pan parsing in parameter text entry, and fixed enharmonic octave-crossing note parsing (`Cb2` -> `B1`, `B#1` -> `C2`).

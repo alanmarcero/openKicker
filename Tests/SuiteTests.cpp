@@ -584,6 +584,9 @@ TEST_CASE("Validators and test hosts leave the last session alone", "[suite][ses
     CHECK(suite::LastSessionState::isPluginHelperProcessName("auvaltool"));
     CHECK(suite::LastSessionState::isPluginHelperProcessName("pluginval"));
     CHECK(suite::LastSessionState::isPluginHelperProcessName("vst3plugintesthost"));
+    CHECK(suite::LastSessionState::isPluginHelperProcessName("python"));
+    CHECK(suite::LastSessionState::isPluginHelperProcessName("python3"));
+    CHECK(suite::LastSessionState::isPluginHelperProcessName("pythonw"));
     CHECK_FALSE(suite::LastSessionState::isPluginHelperProcessName("live"));
 }
 

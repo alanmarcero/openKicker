@@ -24,6 +24,8 @@ void warmBuiltInClicks();
 // Polyphonic one-shot player. trigger, nextSample, and stop do not allocate.
 class ClickSamplePlayer {
 public:
+    static constexpr int kVoices = 24;
+
     void prepare(double hostRate) noexcept;
     void setSource(const float* samples, int length, double sampleRate) noexcept;
     void trigger(float startAmount, float pitchSemitones, float gain, float highPassHz) noexcept;
@@ -43,7 +45,6 @@ private:
 
     [[nodiscard]] float read(Voice& voice) noexcept;
 
-    static constexpr int kVoices = 8;
     std::array<Voice, kVoices> voices_{};
     const float* data_ = nullptr;
     int length_ = 0;

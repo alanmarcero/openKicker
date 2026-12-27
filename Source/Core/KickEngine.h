@@ -102,6 +102,7 @@ struct MidiRouting {
 class KickEngine {
 public:
     static constexpr int kLatencySamples = PeakLimiter::kLatency;
+    static constexpr int kMaxPolyphony = 24;
 
     void prepare(double sampleRate);
     void reset() noexcept;
@@ -152,7 +153,8 @@ private:
     float currentPeak_ = 0.0f;
     float currentBeatPhase_ = 0.0f;
 
-    static constexpr int kPolyphony = 9;
+    // Slot 0 serves one-shot/audition triggers; slots 1..kMaxPolyphony hold polyphonic MIDI notes.
+    static constexpr int kPolyphony = kMaxPolyphony + 1;
     std::array<int, kPolyphony> voiceNotes_{};
     std::array<int, kPolyphony> voiceChannels_{};
     std::array<uint64_t, kPolyphony> voiceAges_{};
