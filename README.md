@@ -2,7 +2,7 @@
 
 Tuned kick drum synthesizer plugin with 12 body models, two-stage pitch dive, transient click shaping, dual-collar note-snapped 3-band EQ, drive/compression/gated-reverb/filter/reverse effects, and 112 factory presets.
 
-[Download latest release](https://github.com/alanmarcero/openKicker/releases/latest) | [Install with OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager-releases/releases/latest) | [All plugins](https://alanmarcero.com/plugins)
+[Download latest release](https://github.com/alanmarcero/openKicker/releases/latest) | [Install with OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager/releases/latest) | [All plugins](https://alanmarcero.com/plugins)
 
 ![openKicker main kick editor and waveform view](docs/screenshots/preview.png)
 
@@ -17,7 +17,7 @@ Tuned kick drum synthesizer plugin with 12 body models, two-stage pitch dive, tr
 
 ## Installation
 
-Recommended: install and keep the plugin updated with [OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager-releases/releases/latest).
+Recommended: install and keep the plugin updated with [OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager/releases/latest).
 
 Manual install on Windows x64:
 
