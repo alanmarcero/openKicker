@@ -2,7 +2,7 @@
 
 Tuned kick drum synthesizer plugin with 12 body models, two-stage pitch dive, transient click shaping, dual-collar note-snapped 3-band EQ, drive/compression/gated-reverb/filter/reverse effects, and 112 factory presets.
 
-[Download latest release](https://github.com/alanmarcero/openKicker-releases/releases/latest) | [Install with OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager-releases/releases/latest) | [All plugins](https://alanmarcero.com/plugins)
+[Download latest release](https://github.com/alanmarcero/openKicker/releases/latest) | [Install with OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager-releases/releases/latest) | [All plugins](https://alanmarcero.com/plugins)
 
 ![openKicker main kick editor and waveform view](docs/screenshots/preview.png)
 
@@ -14,6 +14,27 @@ Tuned kick drum synthesizer plugin with 12 body models, two-stage pitch dive, tr
 - **Output Stage & Note-Snapped EQ:** Dual-layer 3-band EQ (`Low EQ`, `Mid EQ`, `High EQ`, `+/-12 dB` with chromatic note-snapped frequency collars), `Top width`, `Output` gain, `Ceiling`, lookahead brickwall `Limiter` (switchable to 0-sample **Zero-Latency** mode in `Setup`), and peak hold meter.
 - **Effects & Performance MIDI (`Effects` page):** Multi-mode distortion/drive, parallel compressor, gated stereo reverb, high-pass and low-pass filters with per-filter **velocity assignment** and optional host-tempo sync sweeps, host-synced reverse swell, and performance MIDI activations (`CC 7` volume, `CC 11` expression, `CC 20` reverse, `CC 21/22` HP/LP filter sweeps, `CC 74` brightness, `CC 120/123` panic, `CC 121` reset, pitch bend, and sustain).
 - **112 Presets & Studio Suite:** 112 factory kicks across 13 styles (Uplifting, Rolling, Progressive, Psy, Tech, Classic, House, Garage, Breaks, Electro, Dub, Minimal, and Hard Dance), searchable preset browser and multi-bank `Library` overlay, `Setup` / Extended Settings, `Drag hit` WAV export, Undo/Redo, A/B compare, right-click / Alt-click `Lock Param` / `MIDI CC` / `Value` menus on every control and action button, and backward-compatible recall of `openEDMKick` sessions.
+
+## Installation
+
+Recommended: install and keep the plugin updated with [OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager-releases/releases/latest).
+
+Manual install on Windows x64:
+
+1. Download `openKicker-Windows.zip` from the [latest release](https://github.com/alanmarcero/openKicker/releases/latest).
+2. Extract `openKicker.vst3` into `C:\Program Files\Common Files\VST3\`.
+3. Optionally extract the CLAP (`C:\Program Files\Common Files\CLAP\`) or LV2 (`C:\Program Files\Common Files\LV2\`) bundle, or run the standalone executable directly.
+4. Rescan plugins in your DAW.
+
+Standard plugin folders if building or installing on other platforms:
+
+| Platform | Format | Default folder |
+| --- | --- | --- |
+| Windows | VST3 | `C:\Program Files\Common Files\VST3\` |
+| macOS | VST3 | `~/Library/Audio/Plug-Ins/VST3/` |
+| macOS | AU | `~/Library/Audio/Plug-Ins/Components/` |
+| Linux | VST3 | `~/.vst3/` |
+| Linux | LV2 | `~/.lv2/` |
 
 ## Formats and platforms
 
