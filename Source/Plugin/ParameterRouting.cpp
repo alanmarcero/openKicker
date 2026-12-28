@@ -11,7 +11,7 @@ ParameterRouting::ParameterRouting(juce::AudioProcessorValueTreeState& state) : 
         actions_.push_back(std::move(entry));
     };
     for (const auto& action : std::to_array<std::pair<const char*, const char*>>({
-             {"audition", "Audition C2"}, {"prevPreset", "Previous preset"}, {"nextPreset", "Next preset"},
+             {"audition", "Audition C3"}, {"prevPreset", "Previous preset"}, {"nextPreset", "Next preset"},
              {"undo", "Undo"}, {"redo", "Redo"}, {"abA", "Compare A"}, {"abB", "Compare B"},
              {"copyAtoB", "Copy A to B"}, {"copyBtoA", "Copy B to A"}, {"dragHit", "Export hit"},
              {"presets", "Preset browser"}, {"page_kick", "Kick page"}, {"page_fx", "Effects page"},

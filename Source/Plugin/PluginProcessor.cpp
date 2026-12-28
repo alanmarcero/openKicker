@@ -316,7 +316,7 @@ void OpenEdmKickProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::
             const float velocity = suite::shapeCurve01(message.getFloatVelocity(), velCurve);
             midiEventScratch_.emplace_back(core::MidiTrigger{ sample, note, velocity, false, message.getChannel() });
             displayMidiNote.store(note, std::memory_order_relaxed);
-            displayMidiHz.store(core::noteFrequencyHz(note), std::memory_order_relaxed);
+            displayMidiHz.store(core::kickFundamentalHz(note), std::memory_order_relaxed);
             displayVelocity.store(velocity, std::memory_order_relaxed);
             return;
         }
@@ -360,7 +360,7 @@ void OpenEdmKickProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::
         if (routing_.captureActionCc(controller, value)) {
             midiEventScratch_.emplace_back(core::MidiTrigger{ sample, core::kDefaultMidiNote, 1.0f, true });
             displayMidiNote.store(core::kDefaultMidiNote, std::memory_order_relaxed);
-            displayMidiHz.store(core::noteFrequencyHz(core::kDefaultMidiNote), std::memory_order_relaxed);
+            displayMidiHz.store(core::kBaseKickHz, std::memory_order_relaxed);
             displayVelocity.store(1.0f, std::memory_order_relaxed);
         }
     });
@@ -372,7 +372,7 @@ void OpenEdmKickProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::
             });
         midiEventScratch_.insert(afterSampleZero, core::MidiTrigger{ 0, core::kDefaultMidiNote, 1.0f, true });
         displayMidiNote.store(core::kDefaultMidiNote, std::memory_order_relaxed);
-        displayMidiHz.store(core::noteFrequencyHz(core::kDefaultMidiNote), std::memory_order_relaxed);
+        displayMidiHz.store(core::kBaseKickHz, std::memory_order_relaxed);
         displayVelocity.store(1.0f, std::memory_order_relaxed);
     }
 

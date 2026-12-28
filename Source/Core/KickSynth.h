@@ -89,12 +89,18 @@ struct KickSettings {
 
 };
 
-inline constexpr int kDefaultMidiNote = 36; // C2, 65.41 Hz
+// MIDI note 60 (C3 in the 60 = C3 naming many DAWs use) plays the kick untransposed.
+inline constexpr int kDefaultMidiNote = 60;
+// The kick fundamental at kDefaultMidiNote: 65.41 Hz, two octaves below the note's own pitch.
+inline constexpr float kBaseKickHz = 65.406391f;
 
 // Equal-tempered frequency for a MIDI note (A4 = 69 = 440 Hz).
 [[nodiscard]] float noteFrequencyHz(int midiNote) noexcept;
 
-// Note name such as "F" and octave such as 1 using the C4 = 60 convention.
+// Kick fundamental for a MIDI note at full key tracking: kBaseKickHz at kDefaultMidiNote.
+[[nodiscard]] float kickFundamentalHz(int midiNote) noexcept;
+
+// Note name such as "F" and octave such as 1 using the C3 = 60 convention.
 [[nodiscard]] std::string_view noteName(int midiNote) noexcept;
 [[nodiscard]] int noteOctave(int midiNote) noexcept;
 

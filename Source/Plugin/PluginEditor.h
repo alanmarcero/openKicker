@@ -42,7 +42,7 @@ private:
     float lastDrawnBeat_ = -1.0f;
     juce::Viewport workspace_;
     juce::ComboBox presetBox_;
-    suite::MidiActionButton auditionBtn_{"Audition C2"};
+    suite::MidiActionButton auditionBtn_{"Audition C3"};
     suite::MidiActionButton prevPresetBtn_{"<"};
     suite::MidiActionButton nextPresetBtn_{">"};
     suite::MidiActionButton viewToggleBtn_{"Advanced controls"};

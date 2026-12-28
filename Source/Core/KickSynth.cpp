@@ -25,6 +25,10 @@ float noteFrequencyHz(int midiNote) noexcept {
     return 440.0f * std::exp2((static_cast<float>(note) - 69.0f) / 12.0f);
 }
 
+float kickFundamentalHz(int midiNote) noexcept {
+    return kBaseKickHz * noteFrequencyHz(midiNote) / noteFrequencyHz(kDefaultMidiNote);
+}
+
 std::string_view noteName(int midiNote) noexcept {
     constexpr std::array<std::string_view, 12> names{
         "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"
@@ -34,7 +38,7 @@ std::string_view noteName(int midiNote) noexcept {
 }
 
 int noteOctave(int midiNote) noexcept {
-    return std::clamp(midiNote, 0, 127) / 12 - 1;
+    return std::clamp(midiNote, 0, 127) / 12 - 2;
 }
 
 float shapedFall(float progress, float curve) noexcept {
@@ -155,7 +159,7 @@ void KickVoice::startState(const KickSettings& settings, int midiNote, float vel
     velocity_ = 1.0f - finiteClamp(layer.velocityTimbre, 1, 0, 1) * (1.0f - hitVelocity);
     const float layerGain = finiteClamp(layer_.gain, 1.0f, 0.0f, 1.0f);
     gain_ = std::pow(hitVelocity, finiteClamp(layer.velocityCurve, 1.45f, 0.1f, 4)) * layerGain * finiteClamp(gainScale, 1.0f, 0.0f, 1.0f);
-    noteHz_ = noteFrequencyHz(kDefaultMidiNote) * pitchRatio;
+    noteHz_ = kBaseKickHz * pitchRatio;
     noteHz_ = std::clamp(noteHz_, 1.0f, static_cast<float>(std::max(1000.0, osRate_ * 0.12)));
     phase_ = static_cast<double>(finiteClamp(settings_.startPhase, 0.5f, 0.0f, 1.0f) * 0.25f);
     modPhase_ = 0.0;

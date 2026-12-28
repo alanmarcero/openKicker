@@ -101,7 +101,7 @@ void KickWaveformView::paint(juce::Graphics& g) {
     g.setFont(juce::FontOptions(compact ? 32.0f : 40.0f, juce::Font::bold));
     g.drawText(noteLabel(note), readout.removeFromTop(compact ? 34 : 46), juce::Justification::centredLeft);
     g.setFont(juce::FontOptions(compact ? 14.0f : 17.0f));
-    g.drawText(params::formatHz(core::noteFrequencyHz(note)), readout, juce::Justification::topLeft);
+    g.drawText(params::formatHz(core::kickFundamentalHz(note)), readout, juce::Justification::topLeft);
 
     g.setFont(juce::FontOptions(14.0f, juce::Font::bold));
     g.drawText("One-shot waveform", area.removeFromTop(20), juce::Justification::centredLeft);

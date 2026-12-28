@@ -221,7 +221,7 @@ TEST_CASE("Offline hit export follows the last note, layers, and tail", "[suite]
         processor.setCurrentProgram(0);
         juce::AudioBuffer<float> scratch(2, 64);
         juce::MidiBuffer demoMidi;
-        demoMidi.addEvent(juce::MidiMessage::noteOn(1, 36, 1.0f), 0);
+        demoMidi.addEvent(juce::MidiMessage::noteOn(1, 60, 1.0f), 0);
         processor.processBlock(scratch, demoMidi);
         juce::AudioBuffer<float> demoHit;
         REQUIRE(processor.renderCurrentHit(demoHit));
@@ -322,7 +322,7 @@ TEST_CASE("Zero-latency limiter switches PDC between 0 and 64 samples and clamps
     setParam(processor, "limiter_enabled", 1.0f);
     juce::AudioBuffer<float> audio(2, 512);
     juce::MidiBuffer midi;
-    midi.addEvent(juce::MidiMessage::noteOn(1, 36, 1.0f), 0);
+    midi.addEvent(juce::MidiMessage::noteOn(1, 60, 1.0f), 0);
     processor.processBlock(audio, midi);
     // Zero-latency mode produces immediate attack within the first 16 samples (not delayed by 64 samples).
     REQUIRE(audio.getMagnitude(0, 0, 16) > 0.05f);
@@ -405,7 +405,7 @@ TEST_CASE("MIDI completeness: Pitch Bend, CC 120/121/123, Sustain, Channel filte
     // Channel filter blocks non-matching channel notes
     setParam(processor, "amp_enabled", 0.0f);
     midi.clear();
-    midi.addEvent(juce::MidiMessage::noteOn(1, 36, 1.0f), 0);
+    midi.addEvent(juce::MidiMessage::noteOn(1, 60, 1.0f), 0);
     processor.processBlock(audio, midi);
     REQUIRE_THAT(energy(audio), WithinAbs(0.0f, 1.0e-5f));
 }

@@ -82,7 +82,7 @@ TEST_CASE("Default high pass and low pass match an explicit bypass on a kick", "
 }
 
 TEST_CASE("Velocity assignment modulates high pass and low pass cutoffs", "[engine][filter][velocity]") {
-    const auto renderVelocityKick = [](float highPassHz, float lowPassHz, float highPassVel, float lowPassVel, float velocity, int midiNote = 36) {
+    const auto renderVelocityKick = [](float highPassHz, float lowPassHz, float highPassVel, float lowPassVel, float velocity, int midiNote = 60) {
         core::KickEngine engine;
         engine.prepare(48000.0);
         core::EngineSettings settings{};
@@ -125,19 +125,19 @@ TEST_CASE("Velocity assignment modulates high pass and low pass cutoffs", "[engi
     const auto hpMaxPosHard = renderVelocityKick(8000.0f, 20000.0f, 1.0f, 0.0f, 1.0f);
     REQUIRE(lowRatio(hpMaxPosHard) < lowRatio(hpMaxPosSoft) * 0.2);
 
-    const auto lpPosSoft = renderVelocityKick(20.0f, 20000.0f, 0.0f, 1.0f, 0.2f, 60);
-    const auto lpPosHard = renderVelocityKick(20.0f, 20000.0f, 0.0f, 1.0f, 1.0f, 60);
+    const auto lpPosSoft = renderVelocityKick(20.0f, 20000.0f, 0.0f, 1.0f, 0.2f, 84);
+    const auto lpPosHard = renderVelocityKick(20.0f, 20000.0f, 0.0f, 1.0f, 1.0f, 84);
     REQUIRE(highRatio(lpPosSoft) < highRatio(lpPosHard) * 0.5);
-    REQUIRE(lpPosHard == renderVelocityKick(20.0f, 20000.0f, 0.0f, 0.0f, 1.0f, 60));
+    REQUIRE(lpPosHard == renderVelocityKick(20.0f, 20000.0f, 0.0f, 0.0f, 1.0f, 84));
 
-    const auto lpNegSoft = renderVelocityKick(20.0f, 20000.0f, 0.0f, -1.0f, 0.2f, 60);
-    const auto lpNegHard = renderVelocityKick(20.0f, 20000.0f, 0.0f, -1.0f, 1.0f, 60);
+    const auto lpNegSoft = renderVelocityKick(20.0f, 20000.0f, 0.0f, -1.0f, 0.2f, 84);
+    const auto lpNegHard = renderVelocityKick(20.0f, 20000.0f, 0.0f, -1.0f, 1.0f, 84);
     REQUIRE(highRatio(lpNegHard) < highRatio(lpNegSoft) * 0.5);
 
-    const auto lpMidPosSoft = renderVelocityKick(20.0f, 800.0f, 0.0f, 1.0f, 0.2f, 60);
-    const auto lpMidPosHard = renderVelocityKick(20.0f, 800.0f, 0.0f, 1.0f, 1.0f, 60);
+    const auto lpMidPosSoft = renderVelocityKick(20.0f, 800.0f, 0.0f, 1.0f, 0.2f, 84);
+    const auto lpMidPosHard = renderVelocityKick(20.0f, 800.0f, 0.0f, 1.0f, 1.0f, 84);
     REQUIRE(highRatio(lpMidPosSoft) < highRatio(lpMidPosHard) * 0.7);
-    REQUIRE(lowRatio(lpPosSoft) > lowRatio(renderVelocityKick(20.0f, 20000.0f, 0.0f, 0.0f, 0.2f, 60)) * 0.5);
+    REQUIRE(lowRatio(lpPosSoft) > lowRatio(renderVelocityKick(20.0f, 20000.0f, 0.0f, 0.0f, 0.2f, 84)) * 0.5);
     REQUIRE(lowRatio(drySoft) > 0.5);
 
     // Ensure switching from a hard note to a soft note snaps immediately instead of lagging through 12 ms smoothing.
@@ -151,8 +151,8 @@ TEST_CASE("Velocity assignment modulates high pass and low pass cutoffs", "[engi
     std::vector<float> secondHit(256, 0.0f);
     float* firstPtr = firstHit.data();
     float* secondPtr = secondHit.data();
-    const std::array<core::MidiTrigger, 1> hardTrigger{ { { 0, 36, 1.0f, false } } };
-    const std::array<core::MidiTrigger, 1> softTrigger{ { { 0, 36, 0.2f, false } } };
+    const std::array<core::MidiTrigger, 1> hardTrigger{ { { 0, 60, 1.0f, false } } };
+    const std::array<core::MidiTrigger, 1> softTrigger{ { { 0, 60, 0.2f, false } } };
     consecutive.process(snapSettings, { 128.0, 0.0, 4.0, true }, hardTrigger, &firstPtr, 1, static_cast<int>(firstHit.size()));
     consecutive.process(snapSettings, { 128.0, 0.1, 4.0, true }, softTrigger, &secondPtr, 1, static_cast<int>(secondHit.size()));
     const std::vector<float> unmodulatedHead(drySoft.begin(), drySoft.begin() + 256);
@@ -205,7 +205,7 @@ TEST_CASE("MIDI velocity gives soft and hard kick hits a useful level range", "[
         settings.synth.holdMs = 0.0f;
         settings.synth.decayMs = 120.0f;
         settings.effects.limiterEnabled = false;
-        const std::array<core::MidiTrigger, 1> trigger{ { { 0, 36, velocity, false } } };
+        const std::array<core::MidiTrigger, 1> trigger{ { { 0, 60, velocity, false } } };
         std::vector<float> output(8192, 0.0f);
         float* channel = output.data();
         engine.process(settings, core::Transport{ 120.0, 0.0, 4.0, true }, trigger,
@@ -258,7 +258,7 @@ TEST_CASE("MIDI CC20 and Reverse Mode automation activate synced reverse hits", 
         engine.prepare(48000.0);
         core::EngineSettings settings{};
         settings.effects.reverseMode = mode;
-        const std::array<core::MidiTrigger, 1> trigger{ { { 0, 36, 1.0f, false } } };
+        const std::array<core::MidiTrigger, 1> trigger{ { { 0, 60, 1.0f, false } } };
         const std::array<core::MidiCcEvent, 1> control{ { { 0, 20, ccValue } } };
         std::vector<float> output(128, 0.0f);
         float* channel = output.data();
@@ -278,7 +278,7 @@ TEST_CASE("The kick starts on the same sample with the limiter on or off", "[eng
         engine.prepare(48000.0);
         core::EngineSettings settings{};
         settings.effects.limiterEnabled = limiterEnabled;
-        const std::array<core::MidiTrigger, 1> trigger{ { { 0, 36, 1.0f, false } } };
+        const std::array<core::MidiTrigger, 1> trigger{ { { 0, 60, 1.0f, false } } };
         std::vector<float> buffer(512, 0.0f);
         float* pointer = buffer.data();
         engine.process(settings, core::Transport{ 128.0, 0.0, 4.0, true }, trigger, &pointer, 1, 512);
@@ -291,10 +291,10 @@ TEST_CASE("The kick starts on the same sample with the limiter on or off", "[eng
 TEST_CASE("Same-sample MIDI CC and note events keep their input order", "[engine][midi][effects]") {
     const std::array<core::MidiInputEvent, 2> enableThenNote{
         core::MidiInputEvent{ std::in_place_type<core::MidiCcEvent>, core::MidiCcEvent{ 0, 20, 127 } },
-        core::MidiInputEvent{ std::in_place_type<core::MidiTrigger>, core::MidiTrigger{ 0, 36, 1.0f, false } }
+        core::MidiInputEvent{ std::in_place_type<core::MidiTrigger>, core::MidiTrigger{ 0, 60, 1.0f, false } }
     };
     const std::array<core::MidiInputEvent, 2> noteThenEnable{
-        core::MidiInputEvent{ std::in_place_type<core::MidiTrigger>, core::MidiTrigger{ 0, 36, 1.0f, false } },
+        core::MidiInputEvent{ std::in_place_type<core::MidiTrigger>, core::MidiTrigger{ 0, 60, 1.0f, false } },
         core::MidiInputEvent{ std::in_place_type<core::MidiCcEvent>, core::MidiCcEvent{ 0, 20, 127 } }
     };
     const auto isReversing = [](std::span<const core::MidiInputEvent> events) {
@@ -312,10 +312,10 @@ TEST_CASE("Same-sample MIDI CC and note events keep their input order", "[engine
     REQUIRE_FALSE(isReversing(noteThenEnable));
 
     const std::array<core::MidiInputEvent, 2> earlyEnableThenNote{
-        core::MidiCcEvent{16, 20, 127}, core::MidiTrigger{32, 36, 1.0f, false}
+        core::MidiCcEvent{16, 20, 127}, core::MidiTrigger{32, 60, 1.0f, false}
     };
     const std::array<core::MidiInputEvent, 2> earlyNoteThenEnable{
-        core::MidiTrigger{16, 36, 1.0f, false}, core::MidiCcEvent{32, 20, 127}
+        core::MidiTrigger{16, 60, 1.0f, false}, core::MidiCcEvent{32, 20, 127}
     };
     REQUIRE(isReversing(earlyEnableThenNote));
     REQUIRE_FALSE(isReversing(earlyNoteThenEnable));
@@ -324,7 +324,7 @@ TEST_CASE("Same-sample MIDI CC and note events keep their input order", "[engine
 
 
 namespace {
-std::array<std::vector<float>, 2> renderImprovedLayers(core::EngineSettings settings, int note = 36, float velocity = 0.5f) {
+std::array<std::vector<float>, 2> renderImprovedLayers(core::EngineSettings settings, int note = 60, float velocity = 0.5f) {
     core::KickEngine engine;
     engine.prepare(48000);
     settings.effects.limiterEnabled = false;
@@ -353,14 +353,14 @@ TEST_CASE("Layer velocity curve and timbre response are independent", "[layer-im
 
 TEST_CASE("Layer MIDI zones include boundaries and reject outside hits", "[layer-improvements]") {
     core::EngineSettings settings;
-    settings.layers[0].keyLow = 36;
-    settings.layers[0].keyHigh = 36;
+    settings.layers[0].keyLow = 60;
+    settings.layers[0].keyHigh = 60;
     settings.layers[0].velocityLow = 64;
     settings.layers[0].velocityHigh = 96;
-    REQUIRE(layerEnergy(renderImprovedLayers(settings, 36, 64.0f / 127)[0]) > 0);
+    REQUIRE(layerEnergy(renderImprovedLayers(settings, 60, 64.0f / 127)[0]) > 0);
     REQUIRE(layerEnergy(renderImprovedLayers(settings, 35, 64.0f / 127)[0]) > 0);
-    REQUIRE(layerEnergy(renderImprovedLayers(settings, 36, 63.0f / 127)[0]) > 0);
-    REQUIRE(layerEnergy(renderImprovedLayers(settings, 36, 97.0f / 127)[0]) > 0);
+    REQUIRE(layerEnergy(renderImprovedLayers(settings, 60, 63.0f / 127)[0]) > 0);
+    REQUIRE(layerEnergy(renderImprovedLayers(settings, 60, 97.0f / 127)[0]) > 0);
 }
 
 TEST_CASE("Layer synthesis offsets leave other layers independent", "[layer-improvements]") {
@@ -387,8 +387,8 @@ TEST_CASE("Layer solo pan and polarity act before the stereo effects", "[layer-i
 TEST_CASE("Layer waveform preview observes solo zones and polarity", "[layer-improvements]") {
     core::EngineSettings settings;
     settings.layers[0].invertPolarity = true;
-    settings.layers[0].keyHigh = 35;
-    const auto stillPlays = core::renderLayeredKick(settings.synth, settings.layers, 48000, 36);
+    settings.layers[0].keyHigh = 59;
+    const auto stillPlays = core::renderLayeredKick(settings.synth, settings.layers, 48000, 60);
     REQUIRE(layerEnergy(stillPlays) > 0);
 }
 
@@ -410,7 +410,7 @@ TEST_CASE("Dense sorted MIDI traversal scales independently of block length", "[
 }
 
 TEST_CASE("Separate MIDI spans preserve offsets and controller semantics", "[engine][midi]") {
-    const std::array<core::MidiTrigger, 2> notes{{{0, 36, 0.8f}, {48, 48, 0.6f}}};
+    const std::array<core::MidiTrigger, 2> notes{{{0, 60, 0.8f}, {48, 48, 0.6f}}};
     const std::array<core::MidiCcEvent, 4> controllers{{{16, 7, 32}, {32, 121, 127}, {48, 11, 50}, {64, 120, 0}}};
     const std::array<core::MidiInputEvent, 6> ordered{
         notes[0], controllers[0], controllers[1], controllers[2], notes[1], controllers[3]
@@ -440,7 +440,7 @@ TEST_CASE("Full ADSR sustains and completes a twenty second release", "[followup
     settings.ampReleaseMs = 20000;
     core::KickVoice voice;
     voice.prepare(8000);
-    voice.start(settings, 36, 1);
+    voice.start(settings, 60, 1);
     for (int sample = 0; sample < 8000; ++sample) (void)voice.nextSample();
     REQUIRE(voice.isActive());
     voice.release();
@@ -458,7 +458,7 @@ TEST_CASE("ADSR releases match MIDI channel and true sample offsets", "[followup
     settings.effects.limiterEnabled = false;
     settings.effects.zeroLatencyLimiter = true;
     const std::array<core::MidiInputEvent, 3> events{
-        core::MidiTrigger{8, 36, 1, false, 1}, core::MidiTrigger{16, 36, 1, false, 2}, core::MidiNoteOff{64, 36, 1}
+        core::MidiTrigger{8, 60, 1, false, 1}, core::MidiTrigger{16, 60, 1, false, 2}, core::MidiNoteOff{64, 60, 1}
     };
     core::KickEngine engine;
     engine.prepare(48000);
@@ -466,7 +466,7 @@ TEST_CASE("ADSR releases match MIDI channel and true sample offsets", "[followup
     float* channel = audio.data();
     engine.process(settings, {120, 0.0, 4, true}, {}, &channel, 1, 128, {}, events);
     REQUIRE(engine.activeNoteCount() == 1);
-    const std::array<core::MidiInputEvent, 1> lastOff{core::MidiNoteOff{32, 36, 2}};
+    const std::array<core::MidiInputEvent, 1> lastOff{core::MidiNoteOff{32, 60, 2}};
     engine.process(settings, {120, 128.0 / 24000, 4, true}, {}, &channel, 1, 128, {}, lastOff);
     REQUIRE(std::any_of(audio.begin(), audio.begin() + 32, [](float value) { return value != 0; }));
     REQUIRE(std::all_of(audio.begin() + 32, audio.end(), [](float value) { return value == 0; }));
@@ -481,7 +481,7 @@ TEST_CASE("CC23 bitcrush and CC25 gate affect the hit", "[followup][glitch]") {
         settings.effects.limiterEnabled = false;
         std::vector<float> output(12000);
         float* channel = output.data();
-        const std::array<core::MidiInputEvent, 2> events{core::MidiCcEvent{0, controller, 127}, core::MidiTrigger{0, 36, 1}};
+        const std::array<core::MidiInputEvent, 2> events{core::MidiCcEvent{0, controller, 127}, core::MidiTrigger{0, 60, 1}};
         engine.process(settings, {120, 0.0, 4, true}, {}, &channel, 1, 12000, {}, events);
         return output;
     };
@@ -493,7 +493,7 @@ TEST_CASE("Reverse and stutter activations expire at the next quarter beat", "[f
     core::KickEngine engine;
     engine.prepare(8000);
     core::EngineSettings settings;
-    const std::array<core::MidiInputEvent, 3> events{core::MidiCcEvent{0, 20, 127}, core::MidiCcEvent{0, 24, 127}, core::MidiTrigger{0, 36, 1}};
+    const std::array<core::MidiInputEvent, 3> events{core::MidiCcEvent{0, 20, 127}, core::MidiCcEvent{0, 24, 127}, core::MidiTrigger{0, 60, 1}};
     double onset = 0;
     int duration = 4000;
     SECTION("exact beat gets a full quarter note") {}
@@ -519,7 +519,7 @@ TEST_CASE("CC-enabled ADSR sustain survives the following audio block", "[follow
     core::EngineSettings settings;
     settings.synth.ampAttackMs = settings.synth.ampDecayMs = 0;
     settings.synth.ampSustain = 1;
-    const std::array<core::MidiInputEvent, 2> events{core::MidiCcEvent{0, 35, 127}, core::MidiTrigger{0, 36, 1}};
+    const std::array<core::MidiInputEvent, 2> events{core::MidiCcEvent{0, 35, 127}, core::MidiTrigger{0, 60, 1}};
     core::MidiRouting mapping{nullptr, [](void*, int, int, core::EngineSettings& current) noexcept { current.synth.ampEnabled = true; }};
     std::array<float, 128> audio{};
     float* channel = audio.data();
@@ -534,7 +534,7 @@ TEST_CASE("Reverse follows a slower host tempo through its quarter-note boundary
     core::KickEngine engine;
     engine.prepare(8000);
     core::EngineSettings settings;
-    const std::array<core::MidiInputEvent, 2> events{core::MidiCcEvent{0, 20, 127}, core::MidiTrigger{0, 36, 1}};
+    const std::array<core::MidiInputEvent, 2> events{core::MidiCcEvent{0, 20, 127}, core::MidiTrigger{0, 60, 1}};
     std::array<float, 4000> audio{};
     float* channel = audio.data();
     engine.process(settings, {120, 0.25, 4, true}, {}, &channel, 1, 1000, {}, events);
@@ -551,7 +551,7 @@ TEST_CASE("Maximum-length layered reverse has bounded callback setup", "[followu
     settings.synth.holdMs = 400;
     settings.synth.decayMs = 1500;
     for (auto& layer : settings.layers) { layer.enabled = true; layer.sound = core::DrumSoundType::kick; layer.decayMs = 1500; }
-    const std::array<core::MidiInputEvent, 2> events{core::MidiCcEvent{0, 20, 127}, core::MidiTrigger{0, 36, 1}};
+    const std::array<core::MidiInputEvent, 2> events{core::MidiCcEvent{0, 20, 127}, core::MidiTrigger{0, 60, 1}};
     std::array<float, 64> audio{};
     float* channel = audio.data();
     const auto began = std::chrono::steady_clock::now();
@@ -570,7 +570,7 @@ TEST_CASE("Mapped limiter ceilings do not change samples before their CC offset"
         settings.effects.ceilingGain = 1;
         std::array<float, 256> audio{};
         float* channel = audio.data();
-        const std::array<core::MidiInputEvent, 2> events{core::MidiTrigger{0, 36, 1}, core::MidiCcEvent{128, 35, 127}};
+        const std::array<core::MidiInputEvent, 2> events{core::MidiTrigger{0, 60, 1}, core::MidiCcEvent{128, 35, 127}};
         core::MidiRouting mapping;
         if (map) mapping.apply = [](void*, int, int, core::EngineSettings& current) noexcept { current.effects.ceilingGain = 0.1f; };
         engine.process(settings, {120, 0.0, 4, true}, {}, &channel, 1, 256, {}, events, mapping);
@@ -590,7 +590,7 @@ TEST_CASE("Enabling ADSR after a same-sample note preserves that one-shot", "[fo
     core::KickEngine engine;
     engine.prepare(48000);
     core::EngineSettings settings;
-    const std::array<core::MidiInputEvent, 2> events{core::MidiTrigger{0, 36, 1}, core::MidiCcEvent{0, 35, 127}};
+    const std::array<core::MidiInputEvent, 2> events{core::MidiTrigger{0, 60, 1}, core::MidiCcEvent{0, 35, 127}};
     core::MidiRouting mapping{nullptr,
         [](void*, int, int, core::EngineSettings& current) noexcept { current.synth.ampEnabled = true; }, nullptr,
         [](void*, core::EngineSettings& current) noexcept { current.synth.ampEnabled = false; }};
@@ -608,7 +608,7 @@ TEST_CASE("Host tails include active filter decay and then reach zero", "[follow
     settings.synth.ampAttackMs = settings.synth.ampDecayMs = settings.synth.ampReleaseMs = 0;
     settings.synth.ampSustain = 1;
     settings.effects.lowPassHz = 200;
-    const std::array<core::MidiInputEvent, 2> events{core::MidiTrigger{0, 36, 1}, core::MidiNoteOff{64, 36, 1}};
+    const std::array<core::MidiInputEvent, 2> events{core::MidiTrigger{0, 60, 1}, core::MidiNoteOff{64, 60, 1}};
     std::vector<float> output(8000);
     float* channel = output.data();
     engine.process(settings, {120, 0.0, 4, true}, {}, &channel, 1, 128, {}, events);
@@ -632,7 +632,7 @@ TEST_CASE("Mono mode never stacks held or consecutive kick voices", "[engine][mo
     std::vector<float> output(256, 0.0f);
     float* channel = output.data();
     const std::array<core::MidiInputEvent, 2> polyNotes{
-        core::MidiTrigger{0, 36, 1.0f, false, 1},
+        core::MidiTrigger{0, 60, 1.0f, false, 1},
         core::MidiTrigger{64, 48, 1.0f, false, 1}
     };
     engine.process(settings, {128.0, 0.0, 4.0, true}, {}, &channel, 1, 256, {}, polyNotes);
@@ -644,13 +644,13 @@ TEST_CASE("Mono mode never stacks held or consecutive kick voices", "[engine][mo
 
     engine.reset();
     const std::array<core::MidiInputEvent, 2> monoNotes{
-        core::MidiTrigger{0, 36, 1.0f, false, 1},
+        core::MidiTrigger{0, 60, 1.0f, false, 1},
         core::MidiTrigger{64, 48, 1.0f, false, 1}
     };
     engine.process(settings, {128.0, 0.0, 4.0, true}, {}, &channel, 1, 256, {}, monoNotes);
     REQUIRE(engine.activeNoteCount() == 1);
 
-    const std::array<core::MidiInputEvent, 1> staleOff{ core::MidiNoteOff{0, 36, 1} };
+    const std::array<core::MidiInputEvent, 1> staleOff{ core::MidiNoteOff{0, 60, 1} };
     engine.process(settings, {128.0, 0.02, 4.0, true}, {}, &channel, 1, 64, {}, staleOff);
     REQUIRE(engine.activeNoteCount() == 1);
 
@@ -673,7 +673,7 @@ TEST_CASE("Polyphonic held mode renders 24 simultaneous kick notes cleanly witho
     std::vector<core::MidiInputEvent> chord;
     chord.reserve(core::KickEngine::kMaxPolyphony);
     std::ranges::for_each(std::views::iota(0, core::KickEngine::kMaxPolyphony), [&](int offset) {
-        chord.emplace_back(core::MidiTrigger{ 0, 36 + offset, 0.8f, false, 1 });
+        chord.emplace_back(core::MidiTrigger{ 0, 60 + offset, 0.8f, false, 1 });
     });
 
     std::array<std::vector<float>, 2> stereo{ std::vector<float>(256, 0.0f), std::vector<float>(256, 0.0f) };
@@ -686,12 +686,12 @@ TEST_CASE("Polyphonic held mode renders 24 simultaneous kick notes cleanly witho
     REQUIRE(std::ranges::any_of(stereo[0], [](float sample) { return std::abs(sample) > 0.05f; }));
 
     // Releasing the oldest note drops activeNoteCount by 1 only if it was never stolen.
-    const std::array<core::MidiInputEvent, 1> releaseFirst{ core::MidiNoteOff{ 0, 36, 1 } };
+    const std::array<core::MidiInputEvent, 1> releaseFirst{ core::MidiNoteOff{ 0, 60, 1 } };
     engine.process(settings, { 128.0, 0.01, 4.0, true }, {}, channels.data(), 2, 64, {}, releaseFirst);
     REQUIRE(engine.activeNoteCount() == core::KickEngine::kMaxPolyphony - 1);
 
     const std::array<core::MidiInputEvent, 2> overflowNotes{
-        core::MidiTrigger{ 0, 36 + core::KickEngine::kMaxPolyphony, 0.8f, false, 1 },
+        core::MidiTrigger{ 0, 60 + core::KickEngine::kMaxPolyphony, 0.8f, false, 1 },
         core::MidiTrigger{ 16, 37 + core::KickEngine::kMaxPolyphony, 0.8f, false, 1 }
     };
     engine.process(settings, { 128.0, 0.02, 4.0, true }, {}, channels.data(), 2, 64, {}, overflowNotes);
@@ -705,7 +705,7 @@ TEST_CASE("Synced reverse hits play while the host is stopped and end when it st
     engine.prepare(48000.0);
     core::EngineSettings settings{};
     settings.effects.reverseMode = core::ReverseSyncMode::BeatEnd;
-    const std::array<core::MidiTrigger, 1> trigger{ { { 0, 36, 1.0f, false } } };
+    const std::array<core::MidiTrigger, 1> trigger{ { { 0, 60, 1.0f, false } } };
     const core::Transport stopped{ 120.0, std::nullopt, 4.0, false };
     std::array<float, 512> block{};
     float* channel = block.data();
@@ -731,7 +731,7 @@ TEST_CASE("The reverb gate opens again on every hit", "[engine][effects]") {
         core::EngineSettings settings{};
         settings.effects.reverbGateMs = 200.0f;
         settings.effects.reverbMix = reverbMix;
-        const std::array<core::MidiTrigger, 1> hit{ { { 0, 36, 1.0f, false } } };
+        const std::array<core::MidiTrigger, 1> hit{ { { 0, 60, 1.0f, false } } };
         std::vector<float> output;
         std::array<float, 480> block{};
         float* channel = block.data();
@@ -762,7 +762,7 @@ TEST_CASE("Top width fades in and out instead of stepping", "[engine][effects]")
         core::KickEngine engine;
         engine.prepare(48000.0);
         core::EngineSettings settings{};
-        const std::array<core::MidiTrigger, 1> hit{ { { 0, 36, 1.0f, false } } };
+        const std::array<core::MidiTrigger, 1> hit{ { { 0, 60, 1.0f, false } } };
         std::array<std::vector<float>, 2> output;
         std::array<std::array<float, 64>, 2> block{};
         std::array<float*, 2> channels{ block[0].data(), block[1].data() };

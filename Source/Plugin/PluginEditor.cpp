@@ -88,8 +88,8 @@ OpenEdmKickEditor::OpenEdmKickEditor(OpenEdmKickProcessor& processorToEdit)
     workspace_.setScrollOnDragMode(juce::Viewport::ScrollOnDragMode::never);
     addAndMakeVisible(workspace_);
     auditionBtn_.setComponentID("audition");
-    auditionBtn_.setTitle("Audition C2");
-    auditionBtn_.setTooltip("Play a one-shot at C2 with the current kick and effects.");
+    auditionBtn_.setTitle("Audition C3");
+    auditionBtn_.setTooltip("Play a one-shot at C3 (MIDI note 60) with the current kick and effects.");
     auditionBtn_.setColour(juce::TextButton::buttonColourId, theme::kMint);
     auditionBtn_.setColour(juce::TextButton::textColourOffId, theme::kInk);
     auditionBtn_.onClick = [this] { processor_.triggerAudition(); };

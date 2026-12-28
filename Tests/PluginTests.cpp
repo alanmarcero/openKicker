@@ -125,7 +125,7 @@ TEST_CASE("The selected body model changes the MIDI-triggered plugin output", "[
         setParam(processor, "body_color", 0.9f);
         juce::AudioBuffer<float> audio(2, 4096);
         juce::MidiBuffer midi;
-        midi.addEvent(juce::MidiMessage::noteOn(1, 36, 1.0f), 0);
+        midi.addEvent(juce::MidiMessage::noteOn(1, 60, 1.0f), 0);
         processor.processBlock(audio, midi);
         return std::vector<float>(audio.getReadPointer(0), audio.getReadPointer(0) + audio.getNumSamples());
     };
@@ -166,7 +166,7 @@ TEST_CASE("New kick models do not allocate while processing MIDI audio", "[plugi
         setParam(processor, "body_model_extra", static_cast<float>(model));
         juce::AudioBuffer<float> audio(2, 512);
         juce::MidiBuffer midi;
-        midi.addEvent(juce::MidiMessage::noteOn(1, 36, 1.0f), 0);
+        midi.addEvent(juce::MidiMessage::noteOn(1, 60, 1.0f), 0);
         size_t allocations = 0;
         callbackAllocations = &allocations;
         processor.processBlock(audio, midi);
@@ -195,7 +195,7 @@ TEST_CASE("Host play does not invent notes", "[plugin]") {
         playingEnergy += std::abs(buffer.getSample(0, sample));
     REQUIRE_THAT(playingEnergy, WithinAbs(0.0f, 1.0e-4f));
 
-    midi.addEvent(juce::MidiMessage::noteOn(1, 36, 1.0f), 0);
+    midi.addEvent(juce::MidiMessage::noteOn(1, 60, 1.0f), 0);
     processor.processBlock(buffer, midi);
     float noted = 0.0f;
     for (int sample = 0; sample < buffer.getNumSamples(); ++sample)
@@ -491,13 +491,13 @@ TEST_CASE("MIDI input tracks pitch and octave, including notes from other channe
         heard += std::abs(buffer.getSample(0, sample));
     REQUIRE(heard > 1.0f);
     REQUIRE(processor.currentMidiNote() == 69);
-    REQUIRE_THAT(processor.displayMidiHz.load(), WithinAbs(440.0f, 0.001f));
+    REQUIRE_THAT(processor.displayMidiHz.load(), WithinAbs(110.0f, 0.001f));
 
     midi.clear();
     midi.addEvent(juce::MidiMessage::noteOn(5, 57, 0.9f), 0);
     processor.processBlock(buffer, midi);
     REQUIRE(processor.currentMidiNote() == 57);
-    REQUIRE_THAT(processor.displayMidiHz.load(), WithinAbs(220.0f, 0.001f));
+    REQUIRE_THAT(processor.displayMidiHz.load(), WithinAbs(55.0f, 0.001f));
 }
 
 
@@ -526,7 +526,7 @@ TEST_CASE("Output peak reads after the limiter and holds until the editor takes 
     setParam(processor, "output_gain", 12.0f);
     juce::AudioBuffer<float> buffer(2, 4096);
     juce::MidiBuffer midi;
-    midi.addEvent(juce::MidiMessage::noteOn(1, 36, 1.0f), 0);
+    midi.addEvent(juce::MidiMessage::noteOn(1, 60, 1.0f), 0);
     processor.processBlock(buffer, midi);
     const float limited = processor.displayPeak.exchange(0.0f);
     CHECK_THAT(limited, WithinAbs(std::max(buffer.getMagnitude(0, 0, 4096), buffer.getMagnitude(1, 0, 4096)), 1.0e-6f));
@@ -906,7 +906,7 @@ TEST_CASE("Factory trance one-shots have a defined attack, tuned sub and short t
         const auto settings = processor.currentSynthSettings();
         INFO(processor.getProgramName(index).toStdString());
         CHECK_FALSE(settings.ampEnabled);
-        for (int note : {29, 33, 36}) {
+        for (int note : {53, 57, 60}) {
             juce::MidiBuffer midi;
             midi.addEvent(juce::MidiMessage::noteOn(1, note, 1.0f), 0);
             processor.processBlock(hit, midi);
@@ -916,7 +916,7 @@ TEST_CASE("Factory trance one-shots have a defined attack, tuned sub and short t
             CHECK(hit.getMagnitude(0, rate / 50) > 0.25f);
 
             // Measure two cycles after the pitch dive, projecting onto the played fundamental.
-            const double hz = openedmkick::core::noteFrequencyHz(note);
+            const double hz = openedmkick::core::kickFundamentalHz(note);
             const int count = juce::roundToInt(2.0 * rate / hz);
             const int start = juce::roundToInt(settings.sweepMs * rate / 1000.0);
             double real = 0, imag = 0, energy = 0;
@@ -950,7 +950,7 @@ TEST_CASE("Factory room reflections remain audible on repeated hits", "[plugin][
         dry.prepareToPlay(rate, samplesPerBeat);
         for (int beat = 0; beat < 3; ++beat) {
             juce::MidiBuffer midi;
-            midi.addEvent(juce::MidiMessage::noteOn(1, 36, 1.0f), 0);
+            midi.addEvent(juce::MidiMessage::noteOn(1, 60, 1.0f), 0);
             auto midiCopy = midi;
             wet.processBlock(room, midi);
             dry.processBlock(reference, midiCopy);
@@ -973,7 +973,7 @@ TEST_CASE("Factory kicks stay off the limiter and in a usable level range", "[pl
         processor.prepareToPlay(rate, hit.getNumSamples());
         processor.setCurrentProgram(index);
         juce::MidiBuffer midi;
-        midi.addEvent(juce::MidiMessage::noteOn(1, 36, 1.0f), 0);
+        midi.addEvent(juce::MidiMessage::noteOn(1, 60, 1.0f), 0);
         processor.processBlock(hit, midi);
         const float peak = hit.getMagnitude(0, hit.getNumSamples());
         double energy = 0.0;
@@ -1043,6 +1043,28 @@ TEST_CASE("The kick is one voice without layer zones, pattern scenes, or master 
 
 
 
+
+TEST_CASE("Audition plays the base kick at MIDI note 60 (C3)", "[plugin][midi]") {
+    const auto render = [](bool audition) {
+        OpenEdmKickProcessor processor;
+        processor.prepareToPlay(48000, 2048);
+        setParam(processor, "limiter_enabled", 0);
+        processor.setZeroLatencyMode(true);
+        juce::AudioBuffer<float> buffer(2, 2048);
+        juce::MidiBuffer midi;
+        if (audition) processor.triggerAudition();
+        else midi.addEvent(juce::MidiMessage::noteOn(1, 60, 1.0f), 0);
+        processor.processBlock(buffer, midi);
+        REQUIRE(processor.currentMidiNote() == 60);
+        REQUIRE_THAT(processor.displayMidiHz.load(), WithinAbs(openedmkick::core::noteFrequencyHz(36), 0.001f));
+        return buffer;
+    };
+    const auto audition = render(true);
+    const auto played = render(false);
+    REQUIRE(audition.getMagnitude(0, 0, 2048) > 0.1f);
+    for (int sample = 0; sample < 2048; ++sample)
+        REQUIRE_THAT(audition.getSample(0, sample), WithinAbs(played.getSample(0, sample), 1.0e-4f));
+}
 
 TEST_CASE("Audition remains at sample zero before later MIDI controller events", "[layer-improvements][midi]") {
     OpenEdmKickProcessor processor;
@@ -1218,7 +1240,7 @@ TEST_CASE("Custom CC mappings take precedence over fixed performance controls", 
         juce::AudioBuffer<float> audio(2, 1024);
         juce::MidiBuffer midi;
         midi.addEvent(juce::MidiMessage::controllerEvent(1, 7, 0), 0);
-        midi.addEvent(juce::MidiMessage::noteOn(1, 36, 1.0f), 0);
+        midi.addEvent(juce::MidiMessage::noteOn(1, 60, 1.0f), 0);
         processor.processBlock(audio, midi);
         return audio.getMagnitude(0, 0, 1024);
     };
@@ -1251,15 +1273,15 @@ TEST_CASE("Processor ADSR note-offs retain their offsets and host tails finish",
     setParam(processor, "limiter_enabled", 0);
     juce::AudioBuffer<float> audio(2, 128);
     juce::MidiBuffer midi;
-    midi.addEvent(juce::MidiMessage::noteOn(2, 36, 1.0f), 8);
+    midi.addEvent(juce::MidiMessage::noteOn(2, 60, 1.0f), 8);
     processor.processBlock(audio, midi);
     REQUIRE(processor.getTailLengthSeconds() >= 0.099);
     midi.clear();
-    midi.addEvent(juce::MidiMessage::noteOff(1, 36), 16);
+    midi.addEvent(juce::MidiMessage::noteOff(1, 60), 16);
     processor.processBlock(audio, midi);
     REQUIRE(processor.getTailLengthSeconds() >= 0.099);
     midi.clear();
-    midi.addEvent(juce::MidiMessage::noteOff(2, 36), 32);
+    midi.addEvent(juce::MidiMessage::noteOff(2, 60), 32);
     processor.processBlock(audio, midi);
     REQUIRE(processor.getTailLengthSeconds() < 0.1);
     midi.clear();
@@ -1273,8 +1295,8 @@ TEST_CASE("ADSR disabled retains one-shot note-off behavior", "[followup][adsr][
         processor.prepareToPlay(48000, 512);
         juce::AudioBuffer<float> audio(2, 512);
         juce::MidiBuffer midi;
-        midi.addEvent(juce::MidiMessage::noteOn(1, 36, 1.0f), 16);
-        if (sendOff) midi.addEvent(juce::MidiMessage::noteOff(1, 36), 32);
+        midi.addEvent(juce::MidiMessage::noteOn(1, 60, 1.0f), 16);
+        if (sendOff) midi.addEvent(juce::MidiMessage::noteOff(1, 60), 32);
         processor.processBlock(audio, midi);
         return std::vector<float>(audio.getReadPointer(0), audio.getReadPointer(0) + 512);
     };
@@ -1290,7 +1312,7 @@ TEST_CASE("Factory filter CC off preserves a host-enabled sync switch", "[routin
         juce::AudioBuffer<float> audio(2, 1024);
         juce::MidiBuffer midi;
         if (ccOff) midi.addEvent(juce::MidiMessage::controllerEvent(1, 21, 0), 0);
-        midi.addEvent(juce::MidiMessage::noteOn(1, 36, 1.0f), 0);
+        midi.addEvent(juce::MidiMessage::noteOn(1, 60, 1.0f), 0);
         processor.processBlock(audio, midi);
         return std::vector<float>(audio.getReadPointer(0), audio.getReadPointer(0) + 1024);
     };
@@ -1331,7 +1353,7 @@ TEST_CASE("Mapped CC order controls the following note rather than the preceding
         juce::AudioBuffer<float> audio(2, 512);
         juce::MidiBuffer midi;
         if (ccFirst) midi.addEvent(juce::MidiMessage::controllerEvent(1, 35, 127), 0);
-        midi.addEvent(juce::MidiMessage::noteOn(1, 36, 1.0f), 0);
+        midi.addEvent(juce::MidiMessage::noteOn(1, 60, 1.0f), 0);
         if (!ccFirst) midi.addEvent(juce::MidiMessage::controllerEvent(1, 35, 127), 0);
         processor.processBlock(audio, midi);
         return std::vector<float>(audio.getReadPointer(0), audio.getReadPointer(0) + 512);
@@ -1425,10 +1447,10 @@ TEST_CASE("Host bypass processing still consumes matching ADSR note-offs", "[fol
     setParam(processor, "amp_release_ms", 10);
     juce::AudioBuffer<float> audio(2, 128);
     juce::MidiBuffer midi;
-    midi.addEvent(juce::MidiMessage::noteOn(1, 36, 1.0f), 0);
+    midi.addEvent(juce::MidiMessage::noteOn(1, 60, 1.0f), 0);
     processor.processBlock(audio, midi);
     midi.clear();
-    midi.addEvent(juce::MidiMessage::noteOff(1, 36), 0);
+    midi.addEvent(juce::MidiMessage::noteOff(1, 60), 0);
     processor.processBlockBypassed(audio, midi);
     REQUIRE_THAT(static_cast<float>(processor.getTailLengthSeconds()), WithinAbs(0.0f, 0.0001f));
     REQUIRE_THAT(audio.getMagnitude(0, 128), WithinAbs(0.0f, 0.0001f));
@@ -1444,8 +1466,8 @@ TEST_CASE("Sub-octave, transient punch, and stereo width shape the kick output",
 
     juce::AudioBuffer<float> dryBuf(2, 2048), enhancedBuf(2, 2048);
     juce::MidiBuffer midi1, midi2;
-    midi1.addEvent(juce::MidiMessage::noteOn(1, 36, 1.0f), 0);
-    midi2.addEvent(juce::MidiMessage::noteOn(1, 36, 1.0f), 0);
+    midi1.addEvent(juce::MidiMessage::noteOn(1, 60, 1.0f), 0);
+    midi2.addEvent(juce::MidiMessage::noteOn(1, 60, 1.0f), 0);
     dryProc.processBlock(dryBuf, midi1);
     enhancedProc.processBlock(enhancedBuf, midi2);
 
@@ -1787,7 +1809,7 @@ TEST_CASE("Mono mode parameter persists and renders without stacking", "[plugin]
 
     juce::AudioBuffer<float> audio(2, 256);
     juce::MidiBuffer midi;
-    midi.addEvent(juce::MidiMessage::noteOn(1, 36, 1.0f), 0);
+    midi.addEvent(juce::MidiMessage::noteOn(1, 60, 1.0f), 0);
     midi.addEvent(juce::MidiMessage::noteOn(1, 48, 1.0f), 64);
     processor.processBlock(audio, midi);
     REQUIRE(processor.parameters.getRawParameterValue(openedmkick::params::kMonoMode)->load() > 0.5f);
@@ -1850,7 +1872,7 @@ TEST_CASE("A mono output records the hit on both WAV channels", "[plugin][record
 
     juce::AudioBuffer<float> audio(1, 512);
     juce::MidiBuffer midi;
-    midi.addEvent(juce::MidiMessage::noteOn(1, 36, 1.0f), 0);
+    midi.addEvent(juce::MidiMessage::noteOn(1, 60, 1.0f), 0);
     processor.processBlock(audio, midi);
     bridge.stopRecordingWav();
 

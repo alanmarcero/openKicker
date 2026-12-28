@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.14.0
+
+- MIDI note 60 (C3 in the 60 = C3 naming most DAWs use) is now the base key: it plays the untransposed kick at the 65.41 Hz reference pitch that MIDI note 36 played before. Notes above and below 60 transpose by key tracking, so note 48 plays an octave lower. Audition, MIDI-learned audition, and the waveform preview now play note 60.
+- The MIDI note readout, the Audition button (`Audition C3`), exported hit file names, and key-zone note-name entry use the 60 = C3 naming. The readout's frequency is the kick fundamental for the played note.
+- Sessions that trigger the kick from MIDI note 36 now sound two octaves lower; move those notes up to 60 (C3).
+
 ## v3.13.6
 
 - Moved the plugin version readout from the top-left header to the bottom-right corner of the docked hover info bar, clear of hover text and the resize grip.

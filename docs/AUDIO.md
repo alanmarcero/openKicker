@@ -8,7 +8,7 @@ MIDI triggers reach enabled layers whose inclusive key and velocity zones match.
 
 Kick layers use the main kick controls for their swept, harmonically shaped voice. Their layer decay scales the main decay. Snare layers combine a pitched body with band-limited noise. Clap layers use a short noise burst pattern. Hat layers combine bright noise with inharmonic metallic partials. Layer pitch transposes kick and snare notes and tunes the hat partials.
 
-The incoming MIDI note sets the kick oscillator's equal-tempered fundamental around A4 = 440 Hz. Pitch sweeps start above that note and land on its tuned pitch. All matching layers receive the same MIDI note and incoming velocity; each applies its own velocity response. Auto Mode uses C2 and passes through the same zones. Note-off does not end a one-shot.
+MIDI note 60 (C3 in the 60 = C3 naming many DAWs use) plays the kick at its 65.41 Hz reference fundamental. Other notes transpose it by equal-tempered semitones, scaled by key tracking, so note 48 (C2) plays an octave lower. Pitch sweeps start above that note and land on its tuned pitch. All matching layers receive the same MIDI note and incoming velocity; each applies its own velocity response. Auto Mode uses MIDI note 60 (C3) and passes through the same zones. Note-off does not end a one-shot.
 
 Velocity maps to a configurable amplitude exponent (default 1.45) and an independent timbre-response amount. Zero timbre response holds drive/transients at full-hit timbre; the default amount of one retains the original response. Pattern steps use their stored velocity through the same response.
 
@@ -20,7 +20,7 @@ The attack sub runs at the MIDI fundamental. As the pitch dive passes through it
 
 ## Pattern clock
 
-The sequencer has four independent pattern scenes. Each stores a fill selection, bar count, grid, tail trim, and bitcrush ramp. The 28 trance fills populate the shared ALL lane with velocity and optional reverse cues. Four additional lanes target layers A–D. Each note can repeat 1–8 times evenly within its length; simultaneous explicit layer notes override shared notes for that layer. Click adds/removes a note, and Shift-click cycles ratchets. Auto Mode triggers use C2; external MIDI triggers use their incoming note.
+The sequencer has four independent pattern scenes. Each stores a fill selection, bar count, grid, tail trim, and bitcrush ramp. The 28 trance fills populate the shared ALL lane with velocity and optional reverse cues. Four additional lanes target layers A–D. Each note can repeat 1–8 times evenly within its length; simultaneous explicit layer notes override shared notes for that layer. Click adds/removes a note, and Shift-click cycles ratchets. Auto Mode triggers use MIDI note 60 (C3); external MIDI triggers use their incoming note.
 
 Host sync uses host PPQ, tempo, and meter. Internal clock uses the selected tempo and meter. Tail trim estimates the time to the next pattern hit and reduces the current kick tail for fast patterns. It only applies to Auto Mode triggers.
 
@@ -55,7 +55,7 @@ The processor keeps the openEDMKick plug-in identity and saves a factory catalog
 
 Full ADSR is opt-in with 0–10-second attack/decay, 0–1 sustain, and 0–20-second release. Eight fixed MIDI slots retain note/channel ownership; one-shot Auto Mode and audition use a separate slot. Matching note-offs enter release at their sample offset. Enabling ADSR preserves existing one-shot hits, and disabling it releases held gated voices. Release also advances while output is bypassed. Host tail reporting follows remaining release and repeat-window time, plus a finite shared-filter/sample-hold allowance. Native host bypass still consumes MIDI note-offs and advances releases while muting the output.
 
-C2 is the synthesis frequency reference. Main/layer transpose, knock, transient tone, metal partials, and tuned body/noise/tail filters follow MIDI pitch with Nyquist safety clamps. White noise generation remains broadband. The disabled ADSR path retains the reference one-shot sound.
+MIDI note 60 (C3) is the synthesis frequency reference. Main/layer transpose, knock, transient tone, metal partials, and tuned body/noise/tail filters follow MIDI pitch with Nyquist safety clamps. White noise generation remains broadband. The disabled ADSR path retains the reference one-shot sound.
 
 ## Performance FX and parameter routing
 

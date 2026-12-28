@@ -112,7 +112,7 @@ public:
     std::atomic<float> displayBeatPhase{ 0.0f };
     std::atomic<float> displayBpm{ 128.0f };
     std::atomic<float> displayBeatsPerBar{ 4.0f };
-    std::atomic<float> displayMidiHz{ 65.4064f };
+    std::atomic<float> displayMidiHz{ openedmkick::core::kBaseKickHz };
     std::atomic<int> displayMidiNote{ openedmkick::core::kDefaultMidiNote };
     std::atomic<float> displayVelocity{ 1.0f };
     std::atomic<bool> displayReversing{ false };

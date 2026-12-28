@@ -32,11 +32,11 @@ const Format kFormatHz{ [](float hz, int) { return formatHz(hz); }, kParseHz };
 const Format kFormatOctaves{ [](float value, int) { return juce::String(value, 1) + " oct"; }, kParseNumber };
 const Format kFormatNumber{ [](float value, int) { return juce::String(value, 2); }, kParseNumber };
 const Format kFormatMidi{ [](float value, int) { return juce::String(juce::roundToInt(value)); }, kParseNumber };
-// Key zones also accept note names. C2 is MIDI note 36.
+// Key zones also accept note names in the MIDI note readout's naming: C3 is MIDI note 60.
 const Format kFormatKey{ kFormatMidi.toText, [](const juce::String& text) {
     const auto trimmed = text.trim();
     if (trimmed.isEmpty()) return 0.0f;
-    if (const auto midi = ::suite::eq::parseNoteMidi(trimmed)) return static_cast<float>(*midi);
+    if (const auto midi = ::suite::eq::parseNoteMidi(trimmed)) return static_cast<float>(*midi + 12);
     return trimmed.getFloatValue();
 } };
 const Format kFormatPercent{ [](float value, int) { return juce::String(juce::roundToInt(value * 100.0f)) + "%"; }, kParsePercent };

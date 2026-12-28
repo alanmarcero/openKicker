@@ -17,7 +17,7 @@ TEST_CASE("Kick body models and folding produce distinct finite sounds", "[synth
     core::KickSettings settings{};
     settings.clickLevel = 0.0f;
     settings.bodyColor = 0.8f;
-    const auto classic = core::renderKick(settings, 48000.0, 36);
+    const auto classic = core::renderKick(settings, 48000.0, 60);
     const auto difference = [&](const auto& other) {
         double sum = 0.0;
         REQUIRE(other.size() == classic.size());
@@ -30,11 +30,11 @@ TEST_CASE("Kick body models and folding produce distinct finite sounds", "[synth
     for (auto model : {core::KickBodyModel::resonant, core::KickBodyModel::fm, core::KickBodyModel::waveMorph,
                        core::KickBodyModel::membrane, core::KickBodyModel::analogBlend}) {
         settings.bodyModel = model;
-        REQUIRE(difference(core::renderKick(settings, 48000.0, 36)) > 10.0);
+        REQUIRE(difference(core::renderKick(settings, 48000.0, 60)) > 10.0);
     }
     settings.bodyModel = core::KickBodyModel::classic;
     settings.bodyFold = 0.8f;
-    REQUIRE(difference(core::renderKick(settings, 48000.0, 36)) > 10.0);
+    REQUIRE(difference(core::renderKick(settings, 48000.0, 60)) > 10.0);
 }
 
 TEST_CASE("Body damping shortens the body independently of the clean sub", "[synth][body]") {
@@ -43,9 +43,9 @@ TEST_CASE("Body damping shortens the body independently of the clean sub", "[syn
     settings.snapOctaves = 0.0f;
     settings.clickLevel = 0.0f;
     settings.subLevel = 0.8f;
-    const auto full = core::renderKick(settings, 48000.0, 36);
+    const auto full = core::renderKick(settings, 48000.0, 60);
     settings.bodyDamping = 1.0f;
-    const auto damped = core::renderKick(settings, 48000.0, 36);
+    const auto damped = core::renderKick(settings, 48000.0, 60);
     double fullEnergy = 0.0, dampedEnergy = 0.0;
     std::ranges::for_each(std::views::iota(size_t{4800}, size_t{9600}), [&](size_t i) {
         fullEnergy += std::abs(full[i]);
@@ -59,9 +59,9 @@ TEST_CASE("Analog blend crossfades between two different kick bodies", "[synth][
     core::KickSettings settings{};
     settings.bodyModel = core::KickBodyModel::analogBlend;
     settings.bodyColor = 0.0f;
-    const auto round = core::renderKick(settings, 48000.0, 36);
+    const auto round = core::renderKick(settings, 48000.0, 60);
     settings.bodyColor = 1.0f;
-    const auto punch = core::renderKick(settings, 48000.0, 36);
+    const auto punch = core::renderKick(settings, 48000.0, 60);
     double difference = 0.0;
     std::ranges::for_each(std::views::iota(size_t{0}, round.size()), [&](size_t i) {
         difference += std::abs(round[i] - punch[i]);
@@ -78,9 +78,9 @@ TEST_CASE("Expanded body models and their detail controls change the sound", "[s
                        core::KickBodyModel::analogCircuit}) {
         settings.bodyModel = model;
         settings.bodyDetail = 0.0f;
-        const auto low = core::renderKick(settings, 48000.0, 36);
+        const auto low = core::renderKick(settings, 48000.0, 60);
         settings.bodyDetail = 1.0f;
-        const auto high = core::renderKick(settings, 48000.0, 36);
+        const auto high = core::renderKick(settings, 48000.0, 60);
         REQUIRE(low.size() == high.size());
         double difference = 0.0;
         std::ranges::for_each(std::views::iota(size_t{0}, low.size()), [&](size_t i) {
@@ -96,9 +96,9 @@ TEST_CASE("An independent sub tail continues after the kick body", "[synth][sub-
     settings.decayMs = 80.0f;
     settings.holdMs = 0.0f;
     settings.subLevel = 1.0f;
-    const auto original = core::renderKick(settings, 48000.0, 36);
+    const auto original = core::renderKick(settings, 48000.0, 60);
     settings.subTailMs = 600.0f;
-    const auto extended = core::renderKick(settings, 48000.0, 36);
+    const auto extended = core::renderKick(settings, 48000.0, 60);
     REQUIRE(extended.size() > original.size() * 3);
     const auto begin = extended.begin() + static_cast<std::ptrdiff_t>(original.size() + 100);
     REQUIRE(std::any_of(begin, extended.end(), [](float sample) { return std::abs(sample) > 0.001f; }));
@@ -108,9 +108,9 @@ TEST_CASE("Modal drum and twin-T render different resonances", "[synth][new-body
     core::KickSettings settings{};
     settings.clickLevel = 0.0f;
     settings.bodyModel = core::KickBodyModel::twinT;
-    const auto twin = core::renderKick(settings, 48000.0, 36);
+    const auto twin = core::renderKick(settings, 48000.0, 60);
     settings.bodyModel = core::KickBodyModel::modal;
-    const auto modal = core::renderKick(settings, 48000.0, 36);
+    const auto modal = core::renderKick(settings, 48000.0, 60);
     double difference = 0.0;
     std::ranges::for_each(std::views::iota(size_t{0}, twin.size()), [&](size_t i) {
         difference += std::abs(twin[i] - modal[i]);
@@ -123,11 +123,11 @@ TEST_CASE("Analog circuit mix produces two distinct layered kick voices", "[synt
     settings.clickLevel = 0.0f;
     settings.bodyModel = core::KickBodyModel::analogCircuit;
     settings.bodyColor = 0.0f;
-    const auto low = core::renderKick(settings, 48000.0, 36);
+    const auto low = core::renderKick(settings, 48000.0, 60);
     settings.bodyColor = 1.0f;
-    const auto high = core::renderKick(settings, 48000.0, 36);
+    const auto high = core::renderKick(settings, 48000.0, 60);
     settings.bodyModel = core::KickBodyModel::modal;
-    const auto modal = core::renderKick(settings, 48000.0, 36);
+    const auto modal = core::renderKick(settings, 48000.0, 60);
     double betweenLayers = 0.0, betweenModels = 0.0;
     std::ranges::for_each(std::views::iota(size_t{0}, low.size()), [&](size_t i) {
         betweenLayers += std::abs(low[i] - high[i]);
@@ -269,7 +269,7 @@ TEST_CASE("Kick, snare, clap, and hat layers render and filter independently", "
     std::array<core::DrumLayerSettings, core::kNumSoundLayers> layers{};
     std::ranges::for_each(layers, [](core::DrumLayerSettings& layer) { layer.enabled = false; });
     layers[0] = { true, core::DrumSoundType::kick, 1.0f, 0.0f, 180.0f };
-    const auto kick = core::renderLayeredKick(settings, layers, 48000.0, 36);
+    const auto kick = core::renderLayeredKick(settings, layers, 48000.0, 60);
     REQUIRE(!kick.empty());
     const double energy = std::accumulate(kick.begin(), kick.end(), 0.0,
         [](double sum, float sample) { return sum + std::abs(static_cast<double>(sample)); });
@@ -278,9 +278,9 @@ TEST_CASE("Kick, snare, clap, and hat layers render and filter independently", "
     settings.sweepOctaves = settings.snapOctaves = 0.0f;
     settings.clickLevel = settings.subLevel = 0.0f;
     layers[0] = { true, core::DrumSoundType::kick, 1.0f, 0.0f, 300.0f };
-    const auto dry = core::renderLayeredKick(settings, layers, 48000.0, 36);
+    const auto dry = core::renderLayeredKick(settings, layers, 48000.0, 60);
     layers[0].highPassHz = 1500.0f;
-    const auto filtered = core::renderLayeredKick(settings, layers, 48000.0, 36);
+    const auto filtered = core::renderLayeredKick(settings, layers, 48000.0, 60);
     const double dryEnergy = std::accumulate(dry.begin(), dry.end(), 0.0,
         [](double sum, float sample) { return sum + static_cast<double>(sample) * sample; });
     const double filteredEnergy = std::accumulate(filtered.begin(), filtered.end(), 0.0,
@@ -315,7 +315,7 @@ TEST_CASE("The sub reinforces the settled kick across pitches and gate modes", "
     for (double rate : {44100., 96000.}) {
         for (bool gated : {false, true}) {
             settings.ampEnabled = gated;
-            for (int note : {29, 33, 36, 41, 45, 48}) {
+            for (int note : {53, 57, 60, 65, 69, 72}) {
                 settings.subLevel = 0;
                 const double body = bodyRms(settings, rate, note);
                 settings.subLevel = 1;
@@ -337,7 +337,7 @@ TEST_CASE("Knock emphasizes the selected frequency while preserving the distant 
         settings.knockDb = 12;
         settings.knockHz = 800;
         CHECK(bodyRms(settings, rate, core::kDefaultMidiNote) < dry * 1.05);
-        settings.knockHz = core::noteFrequencyHz(core::kDefaultMidiNote);
+        settings.knockHz = core::kickFundamentalHz(core::kDefaultMidiNote);
         CHECK(bodyRms(settings, rate, core::kDefaultMidiNote) > dry * 1.15);
     }
 }
@@ -368,8 +368,8 @@ TEST_CASE("Kick harmonics fall away after the pitch dive", "[synth][quality]") {
     settings.holdMs = 4.0f;
     settings.decayMs = 180.0f;
     settings.knockDb = 0.0f;
-    const auto hit = core::renderKick(settings, 48000.0, 36);
-    const double fundamental = core::noteFrequencyHz(36);
+    const auto hit = core::renderKick(settings, 48000.0, 60);
+    const double fundamental = core::kickFundamentalHz(60);
     const double early = goertzel(hit, static_cast<size_t>(48000 * 0.004), 512, fundamental * 3.0, 48000.0);
     const double late = goertzel(hit, static_cast<size_t>(48000 * 0.08), 2048, fundamental * 3.0, 48000.0);
     const double lateFund = goertzel(hit, static_cast<size_t>(48000 * 0.08), 2048, fundamental, 48000.0);
@@ -396,7 +396,7 @@ TEST_CASE("Retriggering a sustaining kick does not jump", "[synth][quality]") {
     const int at = static_cast<int>(48000 * 0.08);
     std::vector<float> left(static_cast<size_t>(48000 * 0.16));
     float* channel = left.data();
-    const std::array<core::MidiTrigger, 2> notes{{ { 0, 36, 1.0f, false, 1 }, { at, 36, 1.0f, false, 1 } }};
+    const std::array<core::MidiTrigger, 2> notes{{ { 0, 60, 1.0f, false, 1 }, { at, 60, 1.0f, false, 1 } }};
     engine.process(settings, { 128.0, 0.0, 4.0, true }, notes, &channel, 1, static_cast<int>(left.size()));
     float step = 0.0f;
     for (int i = at; i < at + 30; ++i)
@@ -450,9 +450,9 @@ TEST_CASE("Analytic pitch integration keeps fast snap sweeps phase-accurate acro
     settings.toneHz = 20000.0f;
 
     // 64 kHz runs 2x with an 11.5-sample decimator delay; 192 kHz runs 1x with zero delay.
-    const auto hit64 = core::renderKick(settings, 64000.0, 36);
-    const auto hit192 = core::renderKick(settings, 192000.0, 36);
-    const double hz = core::noteFrequencyHz(36);
+    const auto hit64 = core::renderKick(settings, 64000.0, 60);
+    const auto hit192 = core::renderKick(settings, 192000.0, 60);
+    const double hz = core::kickFundamentalHz(60);
     const double decimatorDelaySec = 11.5 / 64000.0;
     const double measureTimeSec = 0.035;
     const size_t start64 = static_cast<size_t>(std::lround((measureTimeSec + decimatorDelaySec) * 64000.0));
@@ -484,8 +484,8 @@ TEST_CASE("Phase-locked sub reinforces the body throughout the pitch sweep trans
         auto fullSub = noSub;
         fullSub.subLevel = 1.0f;
 
-        const auto dry = core::renderKick(noSub, 48000.0, 36);
-        const auto reinforced = core::renderKick(fullSub, 48000.0, 36);
+        const auto dry = core::renderKick(noSub, 48000.0, 60);
+        const auto reinforced = core::renderKick(fullSub, 48000.0, 60);
         // Around 0.24..0.34 * sweepMs, pitchOctavesAt crosses ~0.25 octaves (50/50 sub crossfade zone).
         const size_t start = static_cast<size_t>(48.0f * sweepMs * 0.24f);
         const size_t end = static_cast<size_t>(48.0f * sweepMs * 0.36f);
@@ -508,8 +508,8 @@ TEST_CASE("Oversampled ADAA body saturation adds warm low-mid even harmonics on 
     settings.toneHz = 12000.0f;
 
     // A 4096-sample Hann window places 2*f0 5.6 bins above f0 so fundamental leakage stays below -70 dB.
-    const auto hit = core::renderKick(settings, 48000.0, 36);
-    const double f0 = core::noteFrequencyHz(36);
+    const auto hit = core::renderKick(settings, 48000.0, 60);
+    const double f0 = core::kickFundamentalHz(60);
     const auto hannMag = [&](double hz) {
         double re = 0.0;
         double im = 0.0;
@@ -565,7 +565,7 @@ TEST_CASE("Modal beater transient excites multiple inharmonic contact partials",
     settings.lowCutHz = 20.0f;
     settings.toneHz = 20000.0f;
 
-    const auto hit = core::renderKick(settings, 48000.0, 36);
+    const auto hit = core::renderKick(settings, 48000.0, 60);
     const double mode1 = goertzel(hit, 0, 768, 2000.0, 48000.0);
     const double valley = goertzel(hit, 0, 768, 2550.0, 48000.0);
     const double mode2 = goertzel(hit, 0, 768, 3186.0, 48000.0);
@@ -585,12 +585,12 @@ TEST_CASE("Reverse playback renders causal forward filters into cache and plays 
     settings.holdMs = 25.0f;
     settings.decayMs = 220.0f;
 
-    const auto forward = core::renderKick(settings, 48000.0, 36);
+    const auto forward = core::renderKick(settings, 48000.0, 60);
     REQUIRE(forward.size() > 2000);
 
     core::KickVoice voice;
     voice.prepare(48000.0);
-    voice.startReverse(settings, 36, 1.0f, static_cast<int>(forward.size()));
+    voice.startReverse(settings, 60, 1.0f, static_cast<int>(forward.size()));
     std::vector<float> reversed(forward.size(), 0.0f);
     std::ranges::for_each(std::views::iota(size_t{ 0 }, forward.size()), [&](size_t i) {
         reversed[i] = voice.nextSample();
@@ -620,7 +620,7 @@ TEST_CASE("A reversed hit keeps its top end at 96 kHz", "[synth][reverse][dsp]")
         core::KickVoice voice;
         voice.prepare(rate);
         const int length = static_cast<int>(rate * 0.3);
-        voice.startReverse(core::KickSettings{}, 36, 1.0f, length);
+        voice.startReverse(core::KickSettings{}, 60, 1.0f, length);
         std::vector<double> reversed(static_cast<size_t>(length));
         for (auto& sample : reversed) sample = voice.nextSample();
         const double w = 2.0 * std::numbers::pi * 8000.0 / rate;
@@ -652,3 +652,33 @@ TEST_CASE("A reversed hit keeps its top end at 96 kHz", "[synth][reverse][dsp]")
 
 
 
+
+TEST_CASE("MIDI note 60 (C3) plays the untransposed kick and note 48 an octave lower", "[synth][midi]") {
+    REQUIRE(core::kDefaultMidiNote == 60);
+    CHECK(core::noteName(60) == "C");
+    CHECK(core::noteOctave(60) == 3);
+    CHECK(core::noteOctave(36) == 1);
+    REQUIRE_THAT(core::kickFundamentalHz(60), WithinAbs(core::noteFrequencyHz(36), 0.001f));
+    REQUIRE_THAT(core::kickFundamentalHz(48), WithinAbs(core::noteFrequencyHz(24), 0.001f));
+
+    core::KickSettings settings{};
+    settings.sweepOctaves = settings.snapOctaves = 0.0f;
+    settings.bodyTone = settings.knockDb = settings.subLevel = settings.clickLevel = 0.0f;
+    settings.holdMs = 300.0f;
+    settings.decayMs = 600.0f;
+    settings.keyTracking = 1.0f;
+    constexpr double rate = 48000.0;
+    const auto peakHz = [&](int note) {
+        const auto hit = core::renderKick(settings, rate, note);
+        double best = 0.0, bestHz = 0.0;
+        for (double hz = 20.0; hz <= 200.0; hz += 0.05) {
+            const double level = goertzel(hit, static_cast<size_t>(rate * 0.01), static_cast<size_t>(rate * 0.25), hz, rate);
+            if (level > best) { best = level; bestHz = hz; }
+        }
+        return bestHz;
+    };
+    const double base = peakHz(60);
+    CHECK_THAT(base, WithinAbs(core::noteFrequencyHz(36), 0.5));
+    CHECK_THAT(peakHz(48), WithinAbs(base * 0.5, 0.5));
+    CHECK_THAT(peakHz(72), WithinAbs(base * 2.0, 1.0));
+}
