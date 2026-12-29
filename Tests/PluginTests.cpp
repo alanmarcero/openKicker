@@ -363,7 +363,7 @@ TEST_CASE("Editor shows the new sound pages and current MIDI note", "[plugin][ui
     REQUIRE(presets != nullptr);
     dynamic_cast<suite::PresetBrowser*>(editor->findChildWithID("presetBrowser"))
         ->setDirectory(juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("openkicker-no-presets"));
-    CHECK(presets->getRootMenu()->getNumItems() == 17);
+    CHECK(presets->getRootMenu()->getNumItems() == 8);
     presets->setSelectedId(openedmkick::presets::kFactoryProgramCount, juce::sendNotificationSync);
     REQUIRE(processor.getCurrentProgram() == openedmkick::presets::kFactoryProgramCount - 1);
     auto* next = dynamic_cast<juce::TextButton*>(editor->findChildWithID("nextPreset"));
@@ -626,15 +626,15 @@ TEST_CASE("MIDI CC21 activates the host-synced high-pass in the plug-in", "[plug
     REQUIRE(difference > 10.0);
 }
 
-TEST_CASE("Expanded factory bank preserves original program slots", "[plugin][presets]") {
+TEST_CASE("Factory bank covers the 8 club, trance, uplifting, and psy styles", "[plugin][presets]") {
     const auto& programs = openedmkick::presets::factoryPresets();
     const auto& fills = openedmkick::presets::fillBuildPresets();
     REQUIRE(programs.size() == static_cast<size_t>(openedmkick::presets::kFactoryProgramCount));
     REQUIRE(fills.empty());
     REQUIRE(std::string(programs.front().name) == "Uplifting / First Light");
-    REQUIRE(std::string(programs[55].name) == "Classic / Final Press");
-    REQUIRE(std::string(programs[56].name) == "House / Felt Hammer");
-    REQUIRE(std::string(programs[111].name) == "Hard Dance / Last Drop");
+    REQUIRE(std::string(programs[24].name) == "Trance / Peak Anthem");
+    REQUIRE(std::string(programs[44].name) == "Club / Main Floor");
+    REQUIRE(std::string(programs[64].name) == "Psy / Triplet");
 
     OpenEdmKickProcessor processor;
     REQUIRE(processor.getNumPrograms() == static_cast<int>(programs.size()));
@@ -881,7 +881,7 @@ TEST_CASE("Factory kicks cover the expanded engines and recall their effects", "
 TEST_CASE("Sessions from the old factory catalog retain their sound as custom", "[plugin][presets][state]") {
     OpenEdmKickProcessor processor;
     auto legacy = processor.parameters.copyState();
-    legacy.setProperty("presetCatalogVersion", 8, nullptr);
+    legacy.setProperty("presetCatalogVersion", 9, nullptr);
     legacy.getChildWithProperty("id", "decay_ms").setProperty("value", 347.0f, nullptr);
     juce::MemoryBlock saved;
     juce::AudioProcessor::copyXmlToBinary(*legacy.createXml(), saved);

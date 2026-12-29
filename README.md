@@ -1,6 +1,6 @@
 # openKicker
 
-Tuned kick drum synthesizer plugin with 15 body models, six transient click sources, a mud-clearing box cut filter, two-stage pitch dive, dual-collar note-snapped 3-band EQ, drive/compression/gated-reverb/filter/reverse effects, and 144 factory presets.
+Tuned kick drum synthesizer plugin with 15 body models, six transient click sources, a mud-clearing box cut filter, two-stage pitch dive, dual-collar note-snapped 3-band EQ, drive/compression/gated-reverb/filter/reverse effects, and 128 factory presets.
 
 [Download latest release](https://github.com/alanmarcero/openKicker/releases/latest) | [Install with OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager/releases/latest) | [All plugins](https://alanmarcero.com/plugins)
 
@@ -13,7 +13,7 @@ Tuned kick drum synthesizer plugin with 15 body models, six transient click sour
 - **Held-Note Synth & Mono Mode:** Enabling **Hold MIDI notes** replaces the one-shot tail with an Attack, Decay, Sustain, and Release synthesizer envelope, paired with a **Mono mode** toggle to prevent low-end voice stacking while `Audition C3` continues triggering reference hits.
 - **Output Stage & Note-Snapped EQ:** Dual-layer 3-band EQ (`Low EQ`, `Mid EQ`, `High EQ`, `+/-12 dB` with chromatic note-snapped frequency collars), `Top width`, `Output` gain, `Ceiling`, lookahead brickwall `Limiter` (switchable to 0-sample **Zero-Latency** mode in `Setup`), and peak hold meter.
 - **Effects & Performance MIDI (`Effects` page):** Multi-mode distortion/drive, parallel compressor, gated stereo reverb, high-pass and low-pass filters with per-filter **velocity assignment** and optional host-tempo sync sweeps, host-synced reverse swell, and performance MIDI activations (`CC 7` volume, `CC 11` expression, `CC 20` reverse, `CC 21/22` HP/LP filter sweeps, `CC 74` brightness, `CC 120/123` panic, `CC 121` reset, pitch bend, and sustain).
-- **144 Presets & Studio Suite:** 144 factory kicks across 17 styles (Uplifting, Rolling, Progressive, Psy, Tech, Classic, House, Garage, Breaks, Electro, Dub, Minimal, Hard Dance, Hard Tok, Dubstep, Acoustic, and Synthwave), searchable preset browser and multi-bank `Library` overlay, `Setup` / Extended Settings, `Drag hit` WAV export, Undo/Redo, A/B compare, right-click / Alt-click `Lock Param` / `MIDI CC` / `Value` menus on every control and action button, and backward-compatible recall of `openEDMKick` sessions.
+- **128 Presets & Studio Suite:** 128 sample-calibrated factory kicks across 8 styles (Uplifting, Trance, Club, Psy, Progressive, Rolling, Classic Trance, and Sub & Impact), searchable preset browser and multi-bank `Library` overlay, `Setup` / Extended Settings, `Drag hit` WAV export, Undo/Redo, A/B compare, right-click / Alt-click `Lock Param` / `MIDI CC` / `Value` menus on every control and action button, and backward-compatible recall of `openEDMKick` sessions.
 
 ## Installation
 

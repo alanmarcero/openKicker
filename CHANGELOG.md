@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.16.0
+
+- Rebuilt the entire factory bank into 128 sample-calibrated club, trance, uplifting, and psy kicks across 8 styles (`Uplifting`, `Trance`, `Club`, `Psy`, `Progressive`, `Rolling`, `Classic Trance`, and `Sub & Impact`), matched directly against real club/trance kick samples while exercising all 15 body models (`Hard Tok`, `Acoustic shell`, `Sub impact`, etc.), all 6 transient click sources up to 14 kHz, `Box cut`, and extended `Sub tail`, and removing harder dance banks (`Hard Dance`, `Hard Tok`, `Dubstep`).
+- Bumped `presetCatalogVersion` to 10 so existing sessions from earlier releases preserve their saved sounds as custom patches.
+
 ## v3.15.0
 
 - Added three kick body models under `More models` (`Hard Tok`, `Acoustic shell`, and `Sub impact`, bringing the engine to 15 body models), two transient click sources (`Acoustic` and `Hard Tok` with rate-invariant top-octave snap up to 14 kHz), a 0 to 18 dB `Box cut` mud filter centered across 240-720 Hz, and extended one-shot `Decay` and `Sub tail` ranges to 2.5 s (3.0 s max hit render).

@@ -6,9 +6,9 @@
 
 namespace openedmkick::presets {
 
-inline constexpr int kFactoryProgramCount = 144;
+inline constexpr int kFactoryProgramCount = 128;
 
-inline constexpr int kCatalogVersion = 9;
+inline constexpr int kCatalogVersion = 10;
 
 struct FactoryPreset {
     const char* name;
