@@ -8,6 +8,10 @@ on:
       release_tag:
         description: Optional release tag to build and upload into (e.g. v3.15.0)
         default: ''
+      only_mac:
+        description: Build macOS only
+        type: boolean
+        default: false
       only_linux:
         description: Build Linux only
         type: boolean
@@ -17,7 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}${{ inputs.only_linux && '-linux' || '' }}
+  group: ${{ github.workflow }}-${{ github.ref }}${{ inputs.only_linux && '-linux' || '' }}${{ inputs.only_mac && '-mac' || '' }}
   cancel-in-progress: true
 
 env:
@@ -39,7 +43,7 @@ jobs:
         run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
 
       - name: Build
-        run: cmake --build build --config Release --parallel
+        run: cmake --build build --config Release --parallel 3
 
       - name: Unit tests
         run: ctest --test-dir build --output-on-failure
@@ -83,7 +87,7 @@ jobs:
           exit 1
 
   windows:
-    if: ${{ !inputs.only_linux }}
+    if: ${{ !inputs.only_linux && !inputs.only_mac }}
     runs-on: windows-latest
     permissions:
       contents: write
@@ -96,7 +100,7 @@ jobs:
         run: cmake -B build -A x64
 
       - name: Build
-        run: cmake --build build --config Release --parallel
+        run: cmake --build build --config Release --parallel 3
 
       - name: Unit tests
         run: ctest --test-dir build -C Release --output-on-failure
@@ -138,6 +142,7 @@ jobs:
           exit 1
 
   linux:
+    if: ${{ !inputs.only_mac }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -265,7 +270,7 @@ jobs:
 
       - name: Build the editor snapshot runner
         if: steps.scope.outputs.changed == 'true'
-        run: cmake --build build --target openedmkick_plugin_tests --parallel
+        run: cmake --build build --target openedmkick_plugin_tests --parallel 3
 
       - name: Capture the factory default editor
         if: steps.scope.outputs.changed == 'true'
