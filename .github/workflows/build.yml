@@ -31,7 +31,7 @@ jobs:
   macos:
     if: ${{ !inputs.only_linux }}
     # macos-14 was retired on 2026-11-02. macos-15 is arm64 and still builds the universal binary.
-    runs-on: macos-15
+    runs-on: macos-15-intel
     permissions:
       contents: write
     steps:
