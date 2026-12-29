@@ -1,5 +1,9 @@
 # Changelog
 
+## v3.16.1
+
+- Fixed headless Linux X11 `BadAtom` crash in `MidiActionButton` unit tests by testing visible button interaction without `addToDesktop(0)`, enabling complete Windows, macOS, and Linux release builds.
+
 ## v3.16.0
 
 - Rebuilt the entire factory bank into 128 sample-calibrated club, trance, uplifting, and psy kicks across 8 styles (`Uplifting`, `Trance`, `Club`, `Psy`, `Progressive`, `Rolling`, `Classic Trance`, and `Sub & Impact`), matched directly against real club/trance kick samples while exercising all 15 body models (`Hard Tok`, `Acoustic shell`, `Sub impact`, etc.), all 6 transient click sources up to 14 kHz, `Box cut`, and extended `Sub tail`, and removing harder dance banks (`Hard Dance`, `Hard Tok`, `Dubstep`).
