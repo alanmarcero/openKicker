@@ -35,6 +35,7 @@ struct SoundDesign {
     float color, detail, fold, damping, subTail, drive;
     DistortionType distortion = DistortionType::tape;
     Room room{};
+    float boxCutDb = 0.0f;
 };
 
 // One sound design per named kick, in the same order as the profiles below.
@@ -249,6 +250,75 @@ constexpr KickPatch kExpansion[] {
       { 2, 0.48f, 0.5f, 0.14f, 0.27f, 0, 0.23f } },
     { { "Hard Dance / Last Drop", ClickType::analog, 2.74f, 46, 0.04f, 0.67f, 139, 6.6f, 8800, 0.38f, 3640, 4.4f, 0.33f, 43, 286, -0.17f, 0.79f, 0.14f, 21, 0.14f },
       { 11, 0.55f, 0.46f, 0.16f, 0.17f, 355, .50f, DistortionType::tube } },
+
+    // Sample-calibrated corpus expansion: Hard Tok, Dubstep, Acoustic & Pop, Synthwave & Sub
+    { { "Hard Tok / Punch Chest", ClickType::hardTok, 3.10f, 38, 0.48f, 0.62f, 184, 6.8f, 13800, 0.48f, 3350, 3.4f, 0.52f, 28, 210, -0.34f, 0.78f, 0.10f, 24, 0.12f },
+      { 12, 0.58f, 0.48f, 0.08f, 0.28f, 0, 0.24f, DistortionType::tube, {}, 6.5f } },
+    { { "Hard Tok / Festival Hammer", ClickType::hardTok, 3.35f, 34, 0.54f, 0.68f, 196, 7.2f, 14600, 0.52f, 3900, 3.1f, 0.56f, 24, 195, -0.36f, 0.76f, 0.08f, 25, 0.14f },
+      { 12, 0.64f, 0.54f, 0.12f, 0.30f, 0, 0.28f, DistortionType::hardClip, {}, 8.5f } },
+    { { "Hard Tok / Club Knock", ClickType::hardTok, 2.85f, 36, 0.32f, 0.56f, 168, 6.2f, 11800, 0.44f, 2850, 3.8f, 0.44f, 26, 188, -0.32f, 0.80f, 0.12f, 23, 0.10f },
+      { 12, 0.50f, 0.42f, 0.06f, 0.34f, 0, 0.20f, DistortionType::tape, {}, 9.5f } },
+    { { "Hard Tok / Razor Beater", ClickType::tick, 3.45f, 30, 0.58f, 0.64f, 210, 6.6f, 15200, 0.50f, 5400, 2.4f, 0.54f, 20, 172, -0.40f, 0.76f, 0.00f, 26, 0.15f },
+      { 12, 0.62f, 0.52f, 0.10f, 0.32f, 0, 0.22f, DistortionType::tube, {}, 11.0f } },
+    { { "Hard Tok / Tight Arena", ClickType::hardTok, 2.65f, 32, 0.28f, 0.54f, 176, 5.8f, 10800, 0.42f, 2450, 4.2f, 0.38f, 22, 168, -0.35f, 0.82f, 0.14f, 24, 0.12f },
+      { 12, 0.46f, 0.38f, 0.05f, 0.38f, 140, 0.18f, DistortionType::tape, { 0.06f, 240 }, 7.5f } },
+    { { "Hard Tok / Concrete Snap", ClickType::noise, 3.20f, 35, 0.44f, 0.66f, 190, 7.0f, 13400, 0.46f, 4600, 2.9f, 0.48f, 25, 205, -0.30f, 0.77f, 0.08f, 25, 0.16f },
+      { 12, 0.68f, 0.58f, 0.14f, 0.28f, 0, 0.26f, DistortionType::hardClip, {}, 10.5f } },
+    { { "Hard Tok / Rave Stomp", ClickType::hardTok, 2.95f, 42, 0.36f, 0.60f, 172, 6.4f, 12600, 0.45f, 3150, 3.6f, 0.46f, 32, 228, -0.26f, 0.80f, 0.16f, 22, 0.14f },
+      { 12, 0.55f, 0.46f, 0.09f, 0.30f, 210, 0.24f, DistortionType::tube, {}, 8.0f } },
+    { { "Hard Tok / Dry Wood Tok", ClickType::hardTok, 2.50f, 28, 0.24f, 0.50f, 158, 5.6f, 9600, 0.40f, 2100, 4.0f, 0.36f, 18, 154, -0.38f, 0.82f, 0.06f, 24, 0.06f },
+      { 12, 0.42f, 0.34f, 0.04f, 0.42f, 0, 0.15f, DistortionType::tape, {}, 12.5f } },
+
+    { { "Dubstep / Heavy Drop", ClickType::acoustic, 2.85f, 44, 0.26f, 0.64f, 198, 7.4f, 13600, 0.52f, 5800, 4.6f, 0.42f, 36, 245, -0.24f, 0.84f, 0.14f, 22, 0.14f },
+      { 14, 0.48f, 0.34f, 0.08f, 0.36f, 220, 0.24f, DistortionType::tube, {}, 13.5f } },
+    { { "Dubstep / Sub Cannon", ClickType::hardTok, 2.60f, 48, 0.18f, 0.56f, 174, 6.6f, 11400, 0.46f, 3600, 3.8f, 0.40f, 40, 270, -0.20f, 0.88f, 0.20f, 20, 0.10f },
+      { 14, 0.42f, 0.40f, 0.06f, 0.32f, 310, 0.20f, DistortionType::tape, {}, 11.5f } },
+    { { "Dubstep / Chest Crater", ClickType::acoustic, 3.05f, 38, 0.34f, 0.68f, 212, 7.8f, 14400, 0.54f, 6400, 4.2f, 0.48f, 30, 225, -0.28f, 0.82f, 0.12f, 23, 0.16f },
+      { 12, 0.60f, 0.46f, 0.10f, 0.34f, 165, 0.26f, DistortionType::hardClip, {}, 14.0f } },
+    { { "Dubstep / Halfstep Weight", ClickType::beater, 2.35f, 46, 0.12f, 0.48f, 152, 5.8f, 9200, 0.40f, 3100, 4.4f, 0.32f, 38, 260, -0.22f, 0.88f, 0.22f, 20, 0.08f },
+      { 14, 0.36f, 0.30f, 0.04f, 0.38f, 285, 0.18f, DistortionType::tape, {}, 10.0f } },
+    { { "Dubstep / Snap Sub", ClickType::tick, 3.15f, 32, 0.42f, 0.62f, 186, 6.4f, 14800, 0.50f, 6900, 2.4f, 0.50f, 24, 198, -0.34f, 0.84f, 0.10f, 24, 0.12f },
+      { 14, 0.52f, 0.36f, 0.08f, 0.40f, 190, 0.22f, DistortionType::tube, {}, 12.5f } },
+    { { "Dubstep / Grime Thud", ClickType::hardTok, 2.45f, 36, 0.20f, 0.54f, 164, 6.2f, 10200, 0.44f, 2750, 3.6f, 0.38f, 28, 212, -0.30f, 0.85f, 0.16f, 22, 0.06f },
+      { 12, 0.52f, 0.44f, 0.08f, 0.36f, 180, 0.20f, DistortionType::tape, {}, 13.0f } },
+    { { "Dubstep / Vault Impact", ClickType::acoustic, 2.75f, 52, 0.08f, 0.58f, 160, 6.8f, 11800, 0.46f, 4800, 5.0f, 0.36f, 42, 290, -0.18f, 0.88f, 0.24f, 20, 0.18f },
+      { 14, 0.44f, 0.46f, 0.06f, 0.34f, 360, 0.22f, DistortionType::tube, { 0.07f, 280 }, 9.0f } },
+    { { "Dubstep / Uk Stepper", ClickType::beater, 2.55f, 34, 0.28f, 0.58f, 178, 5.4f, 12400, 0.48f, 3400, 3.2f, 0.40f, 26, 190, -0.32f, 0.86f, 0.14f, 23, 0.10f },
+      { 11, 0.62f, 0.48f, 0.08f, 0.30f, 150, 0.16f, DistortionType::tape, {}, 11.0f } },
+
+    { { "Acoustic / Maple Shell", ClickType::acoustic, 2.15f, 32, 0.08f, 0.48f, 118, 4.4f, 8600, 0.42f, 3850, 3.2f, 0.36f, 20, 176, -0.28f, 0.82f, 0.06f, 22, 0.08f },
+      { 13, 0.34f, 0.44f, 0.00f, 0.36f, 0, 0.12f, DistortionType::tape, { 0.06f, 240 }, 8.0f } },
+    { { "Acoustic / Studio Felt", ClickType::acoustic, 1.95f, 36, 0.04f, 0.42f, 108, 3.8f, 7400, 0.36f, 3100, 3.8f, 0.28f, 24, 192, -0.24f, 0.84f, 0.10f, 21, 0.04f },
+      { 13, 0.28f, 0.38f, 0.00f, 0.40f, 140, 0.08f, DistortionType::tape, {}, 9.5f } },
+    { { "Acoustic / Tight Pop Beater", ClickType::beater, 2.05f, 34, 0.12f, 0.44f, 146, 5.6f, 9800, 0.48f, 3450, 3.1f, 0.38f, 22, 148, -0.42f, 0.82f, 0.08f, 23, 0.06f },
+      { 13, 0.44f, 0.50f, 0.04f, 0.44f, 0, 0.14f, DistortionType::tape, {}, 10.5f } },
+    { { "Acoustic / Live Room Drum", ClickType::acoustic, 2.25f, 34, 0.10f, 0.52f, 126, 4.8f, 9400, 0.44f, 4400, 3.4f, 0.40f, 24, 205, -0.26f, 0.82f, 0.08f, 22, 0.16f },
+      { 13, 0.38f, 0.52f, 0.02f, 0.34f, 160, 0.14f, DistortionType::tape, { 0.09f, 290 }, 7.5f } },
+    { { "Acoustic / Dry Pocket Skin", ClickType::acoustic, 1.85f, 30, -0.04f, 0.38f, 102, 3.6f, 6800, 0.34f, 2800, 3.0f, 0.26f, 18, 152, -0.34f, 0.85f, 0.04f, 23, 0.02f },
+      { 13, 0.26f, 0.34f, 0.00f, 0.48f, 0, 0.06f, DistortionType::tape, {}, 11.0f } },
+    { { "Acoustic / Radio Pop Punch", ClickType::acoustic, 2.35f, 36, 0.16f, 0.54f, 162, 6.2f, 10600, 0.50f, 4200, 3.2f, 0.42f, 26, 168, -0.36f, 0.82f, 0.12f, 22, 0.10f },
+      { 11, 0.54f, 0.56f, 0.06f, 0.40f, 0, 0.16f, DistortionType::tape, {}, 10.0f } },
+    { { "Acoustic / Warm Birch", ClickType::beater, 1.90f, 38, -0.06f, 0.40f, 114, 4.2f, 7200, 0.34f, 2650, 4.0f, 0.24f, 28, 215, -0.22f, 0.86f, 0.14f, 20, 0.06f },
+      { 13, 0.32f, 0.42f, 0.00f, 0.38f, 195, 0.10f, DistortionType::tape, {}, 8.5f } },
+    { { "Acoustic / World Frame Bass", ClickType::acoustic, 2.10f, 40, -0.12f, 0.46f, 122, 5.4f, 6400, 0.40f, 2250, 4.2f, 0.30f, 32, 224, -0.20f, 0.84f, 0.16f, 21, 0.08f },
+      { 13, 0.46f, 0.48f, 0.00f, 0.46f, 210, 0.12f, DistortionType::tape, {}, 12.0f } },
+
+    { { "Synthwave / Neon Highway", ClickType::acoustic, 2.20f, 46, 0.08f, 0.46f, 132, 5.4f, 9900, 0.44f, 2400, 2.6f, 0.48f, 36, 235, -0.18f, 0.86f, 0.22f, 20, 0.14f },
+      { 14, 0.58f, 0.48f, 0.08f, 0.36f, 380, 0.22f, DistortionType::tape, { 0.08f, 310 }, 5.5f } },
+    { { "Synthwave / Sunset Overdrive", ClickType::hardTok, 2.40f, 42, 0.14f, 0.52f, 148, 5.8f, 10800, 0.46f, 2950, 3.0f, 0.44f, 32, 220, -0.22f, 0.84f, 0.18f, 21, 0.12f },
+      { 13, 0.52f, 0.50f, 0.06f, 0.38f, 310, 0.20f, DistortionType::tube, {}, 6.5f } },
+    { { "Synthwave / Chrome Outrun", ClickType::acoustic, 2.65f, 38, 0.22f, 0.58f, 156, 6.2f, 12200, 0.48f, 3800, 2.8f, 0.50f, 28, 210, -0.26f, 0.82f, 0.14f, 22, 0.16f },
+      { 12, 0.56f, 0.44f, 0.08f, 0.34f, 275, 0.24f, DistortionType::tape, {}, 7.5f } },
+    { { "Synthwave / Deep Sub Impact", ClickType::hardTok, 1.95f, 56, -0.14f, 0.48f, 124, 5.2f, 7800, 0.42f, 2150, 4.6f, 0.34f, 46, 340, -0.14f, 0.90f, 0.24f, 20, 0.10f },
+      { 14, 0.38f, 0.34f, 0.04f, 0.32f, 460, 0.18f, DistortionType::tape, {}, 5.0f } },
+    { { "Synthwave / Arcade Tom Kick", ClickType::beater, 2.55f, 48, 0.18f, 0.54f, 142, 5.6f, 9400, 0.42f, 3100, 3.4f, 0.38f, 34, 245, -0.20f, 0.84f, 0.16f, 21, 0.12f },
+      { 14, 0.50f, 0.42f, 0.06f, 0.36f, 330, 0.16f, DistortionType::tape, {}, 8.0f } },
+    { { "Synthwave / Midnight Boom", ClickType::acoustic, 1.85f, 52, -0.18f, 0.42f, 112, 4.8f, 6800, 0.36f, 1950, 4.2f, 0.28f, 44, 320, -0.16f, 0.90f, 0.26f, 20, 0.08f },
+      { 14, 0.34f, 0.38f, 0.04f, 0.34f, 440, 0.14f, DistortionType::tape, { 0.07f, 340 }, 6.0f } },
+    { { "Synthwave / Gated Horizon", ClickType::noise, 2.75f, 40, 0.12f, 0.56f, 138, 6.4f, 11200, 0.44f, 3650, 4.4f, 0.36f, 34, 218, -0.32f, 0.82f, 0.18f, 22, 0.18f },
+      { 13, 0.60f, 0.46f, 0.08f, 0.32f, 240, 0.18f, DistortionType::tape, { 0.10f, 260 }, 9.5f } },
+    { { "Synthwave / Cinema Sub Drop", ClickType::hardTok, 2.10f, 58, -0.20f, 0.50f, 118, 5.6f, 7200, 0.44f, 1850, 4.8f, 0.34f, 48, 365, -0.12f, 0.92f, 0.22f, 20, 0.12f },
+      { 14, 0.40f, 0.32f, 0.05f, 0.30f, 480, 0.20f, DistortionType::tube, {}, 4.5f } },
 };
 
 static_assert(kProfiles.size() + std::size(kExpansion) == kFactoryProgramCount);
@@ -300,7 +370,8 @@ static_assert(kProfiles.size() + std::size(kExpansion) == kFactoryProgramCount);
         { params::kEqMidFreq, params::eqNoteToHz(83) }, { params::kEqMidDb, 0.0f },
         { params::kEqHighFreq, params::eqNoteToHz(118) }, { params::kEqHighDb, 0.0f },
         { params::kHighPass, 20.0f }, { params::kLowPass, 20000.0f },
-        { params::kHighPassVelocity, 0.0f }, { params::kLowPassVelocity, 0.0f }
+        { params::kHighPassVelocity, 0.0f }, { params::kLowPassVelocity, 0.0f },
+        { params::kBoxCutDb, design.boxCutDb }
     };
     return { kick.name, std::move(values) };
 }

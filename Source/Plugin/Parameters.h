@@ -22,6 +22,7 @@ inline constexpr const char* kBodyDetail = "body_detail";
 inline constexpr const char* kSubTailMs = "sub_tail_ms";
 inline constexpr const char* kKnockHz = "knock_hz";
 inline constexpr const char* kKnockDb = "knock_db";
+inline constexpr const char* kBoxCutDb = "box_cut_db";
 inline constexpr const char* kToneHz = "tone_hz";
 inline constexpr const char* kSubLevel = "sub_level";
 inline constexpr const char* kStartPhase = "start_phase";

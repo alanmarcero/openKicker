@@ -12,11 +12,11 @@ namespace openedmkick::core {
 
 class KickWavetable;
 
-enum class ClickType : int { beater = 0, noise, tick, analog };
-enum class KickBodyModel : int { classic = 0, resonant, fm, waveMorph, membrane, analogBlend, wavetable, crossFm, coupledMembrane, twinT, modal, analogCircuit };
+enum class ClickType : int { beater = 0, noise, tick, analog, acoustic, hardTok };
+enum class KickBodyModel : int { classic = 0, resonant, fm, waveMorph, membrane, analogBlend, wavetable, crossFm, coupledMembrane, twinT, modal, analogCircuit, hardTok, acousticShell, subImpact };
 enum class DrumSoundType : int { kick = 0 };
 
-inline constexpr std::array<std::string_view, 4> kClickTypeNames{ "Beater", "Noise", "Tick", "Analog" };
+inline constexpr std::array<std::string_view, 6> kClickTypeNames{ "Beater", "Noise", "Tick", "Analog", "Acoustic", "Hard Tok" };
 inline constexpr std::array<std::string_view, 1> kDrumSoundNames{ "Kick" };
 inline constexpr int kNumSoundLayers = 1;
 
@@ -67,7 +67,7 @@ struct KickSettings {
     // One-shot amplitude envelope.
     float attackMs = 0.15f;       // 0..10
     float holdMs = 45.0f;         // 0..400
-    float decayMs = 300.0f;       // 1..1500
+    float decayMs = 300.0f;       // 1..2500
     float decayShape = 0.5f;      // 0 = straight fade, 1 = fast exponential
 
     // Voice output.
@@ -86,6 +86,7 @@ struct KickSettings {
     float bodyDamping = 0.0f;
     float bodyDetail = 0.5f;
     float subTailMs = 0.0f;
+    float boxCutDb = 0.0f;
 
 };
 
@@ -157,6 +158,8 @@ private:
     float noteHz_ = 43.65f;
     float knockHz_ = 180.0f;
     float knockDb_ = 6.0f;
+    float boxCutHz_ = 330.0f;
+    float boxCutDb_ = 0.0f;
     float clickFrequencyHz_ = 3500;
     float previousSample_ = 0.0f;
     double phase_ = 0.0;
@@ -201,6 +204,7 @@ private:
     std::vector<float> reverseCache_;
 
     dsp::Svf knock_;
+    dsp::Svf boxCut_;
     dsp::Svf bodyResonator_;
     dsp::Svf analogAttack_;
     dsp::Svf tone_;

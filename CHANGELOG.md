@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.15.0
+
+- Added three kick body models under `More models` (`Hard Tok`, `Acoustic shell`, and `Sub impact`, bringing the engine to 15 body models), two transient click sources (`Acoustic` and `Hard Tok` with rate-invariant top-octave snap up to 14 kHz), a 0 to 18 dB `Box cut` mud filter centered across 240-720 Hz, and extended one-shot `Decay` and `Sub tail` ranges to 2.5 s (3.0 s max hit render).
+- Expanded the factory preset bank from 112 to 144 kicks across `Hard Tok`, `Dubstep`, `Acoustic`, and `Synthwave` categories while keeping slots 0-111 unchanged for existing projects.
+
 ## v3.14.0
 
 - MIDI note 60 (C3 in the 60 = C3 naming most DAWs use) is now the base key: it plays the untransposed kick at the 65.41 Hz reference pitch that MIDI note 36 played before. Notes above and below 60 transpose by key tracking, so note 48 plays an octave lower. Audition, MIDI-learned audition, and the waveform preview now play note 60.

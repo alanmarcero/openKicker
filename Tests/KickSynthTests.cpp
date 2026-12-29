@@ -75,7 +75,8 @@ TEST_CASE("Expanded body models and their detail controls change the sound", "[s
     settings.bodyColor = 0.8f;
     for (auto model : {core::KickBodyModel::wavetable, core::KickBodyModel::crossFm,
                        core::KickBodyModel::coupledMembrane, core::KickBodyModel::twinT, core::KickBodyModel::modal,
-                       core::KickBodyModel::analogCircuit}) {
+                       core::KickBodyModel::analogCircuit, core::KickBodyModel::hardTok,
+                       core::KickBodyModel::acousticShell, core::KickBodyModel::subImpact}) {
         settings.bodyModel = model;
         settings.bodyDetail = 0.0f;
         const auto low = core::renderKick(settings, 48000.0, 60);
@@ -174,7 +175,8 @@ TEST_CASE("Body models remain finite at extreme rates and pitches", "[synth][bod
                              core::KickBodyModel::waveMorph, core::KickBodyModel::membrane, core::KickBodyModel::analogBlend,
                              core::KickBodyModel::wavetable, core::KickBodyModel::crossFm,
                              core::KickBodyModel::coupledMembrane, core::KickBodyModel::twinT, core::KickBodyModel::modal,
-                             core::KickBodyModel::analogCircuit}) {
+                             core::KickBodyModel::analogCircuit, core::KickBodyModel::hardTok,
+                             core::KickBodyModel::acousticShell, core::KickBodyModel::subImpact}) {
         settings.bodyModel = model;
         for (double rate : {8000.0, 44100.0, 192000.0}) {
             const auto samples = core::renderKick(settings, rate, 127);
@@ -681,4 +683,82 @@ TEST_CASE("MIDI note 60 (C3) plays the untransposed kick and note 48 an octave l
     CHECK_THAT(base, WithinAbs(core::noteFrequencyHz(36), 0.5));
     CHECK_THAT(peakHz(48), WithinAbs(base * 0.5, 0.5));
     CHECK_THAT(peakHz(72), WithinAbs(base * 2.0, 1.0));
+}
+
+TEST_CASE("Corpus body models, click types, box cut, and 2500 ms tails produce distinct finite audio", "[synth][corpus]") {
+    const auto renderBody = [](core::KickBodyModel model) {
+        core::KickSettings settings{};
+        settings.clickLevel = 0.0f;
+        settings.bodyModel = model;
+        settings.bodyColor = 0.8f;
+        settings.bodyDetail = 0.65f;
+        return core::renderKick(settings, 48000.0, 60);
+    };
+    const auto classic = renderBody(core::KickBodyModel::classic);
+    const auto hardTokBody = renderBody(core::KickBodyModel::hardTok);
+    const auto acousticShellBody = renderBody(core::KickBodyModel::acousticShell);
+    const auto subImpactBody = renderBody(core::KickBodyModel::subImpact);
+    const auto l1Diff = [](const std::vector<float>& a, const std::vector<float>& b) {
+        REQUIRE(a.size() == b.size());
+        return std::inner_product(a.begin(), a.end(), b.begin(), 0.0, std::plus<>(),
+            [](float x, float y) { return std::abs(static_cast<double>(x) - static_cast<double>(y)); });
+    };
+    REQUIRE(std::ranges::all_of(hardTokBody, [](float s) { return std::isfinite(s); }));
+    REQUIRE(std::ranges::all_of(acousticShellBody, [](float s) { return std::isfinite(s); }));
+    REQUIRE(std::ranges::all_of(subImpactBody, [](float s) { return std::isfinite(s); }));
+    REQUIRE(l1Diff(classic, hardTokBody) > 10.0);
+    REQUIRE(l1Diff(classic, acousticShellBody) > 10.0);
+    REQUIRE(l1Diff(classic, subImpactBody) > 10.0);
+    REQUIRE(l1Diff(hardTokBody, acousticShellBody) > 10.0);
+    REQUIRE(l1Diff(hardTokBody, subImpactBody) > 10.0);
+    REQUIRE(l1Diff(acousticShellBody, subImpactBody) > 10.0);
+
+    const auto renderTransient = [](core::ClickType type) {
+        core::KickSettings settings{};
+        settings.sweepOctaves = 0.0f;
+        settings.snapOctaves = 0.0f;
+        settings.bodyTone = 0.0f;
+        settings.knockDb = 0.0f;
+        settings.subLevel = 0.0f;
+        settings.clickType = type;
+        settings.clickLevel = 1.0f;
+        settings.clickHz = 2800.0f;
+        settings.clickMs = 14.0f;
+        settings.holdMs = 20.0f;
+        settings.decayMs = 25.0f;
+        return core::renderKick(settings, 48000.0, 60);
+    };
+    const auto beaterClick = renderTransient(core::ClickType::beater);
+    const auto analogClick = renderTransient(core::ClickType::analog);
+    const auto acousticClick = renderTransient(core::ClickType::acoustic);
+    const auto hardTokClick = renderTransient(core::ClickType::hardTok);
+    REQUIRE(std::ranges::all_of(acousticClick, [](float s) { return std::isfinite(s); }));
+    REQUIRE(std::ranges::all_of(hardTokClick, [](float s) { return std::isfinite(s); }));
+    REQUIRE(l1Diff(beaterClick, acousticClick) > 1.0);
+    REQUIRE(l1Diff(analogClick, hardTokClick) > 1.0);
+    REQUIRE(l1Diff(acousticClick, hardTokClick) > 1.0);
+
+    core::KickSettings boxSettings{};
+    boxSettings.bodyModel = core::KickBodyModel::hardTok;
+    boxSettings.bodyColor = 0.85f;
+    boxSettings.clickLevel = 0.0f;
+    boxSettings.subLevel = 0.25f;
+    boxSettings.boxCutDb = 0.0f;
+    const auto uncut = core::renderKick(boxSettings, 48000.0, 60);
+    boxSettings.boxCutDb = 12.0f;
+    const auto cut = core::renderKick(boxSettings, 48000.0, 60);
+    const double boxEnergy0 = goertzel(uncut, 0, 4800, 330.0, 48000.0);
+    const double boxEnergy12 = goertzel(cut, 0, 4800, 330.0, 48000.0);
+    REQUIRE(boxEnergy0 > 1.0);
+    REQUIRE(boxEnergy12 < boxEnergy0 * 0.55);
+
+    core::KickSettings longTail{};
+    longTail.holdMs = 100.0f;
+    longTail.decayMs = 2500.0f;
+    REQUIRE(core::hitLengthMs(longTail) > 2500.0f);
+    core::KickVoice reverseVoice;
+    reverseVoice.prepare(48000.0, true);
+    reverseVoice.startReverse(longTail, 60, 1.0f, 120000);
+    REQUIRE(reverseVoice.isActive());
+    REQUIRE(std::isfinite(reverseVoice.nextSample()));
 }

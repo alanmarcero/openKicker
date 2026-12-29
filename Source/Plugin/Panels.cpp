@@ -158,6 +158,7 @@ KickSynthPanel::KickSynthPanel(OpenEdmKickProcessor& processor)
       bodyDamping_(processor.parameters, params::kBodyDamping, "Body damping", theme::kMint),
       knockHz_(processor.parameters, params::kKnockHz, "Knock freq", theme::kMint),
       knockDb_(processor.parameters, params::kKnockDb, "Knock", theme::kMint),
+      boxCut_(processor.parameters, params::kBoxCutDb, "Box cut", theme::kMint),
       toneHz_(processor.parameters, params::kToneHz, "Body tone", theme::kMint),
       subLevel_(processor.parameters, params::kSubLevel, "Sub level", theme::kMint),
       subOctave_(processor.parameters, params::kSubOctave, "Sub octave", theme::kMint),
@@ -189,9 +190,9 @@ KickSynthPanel::KickSynthPanel(OpenEdmKickProcessor& processor)
       meter_(processor),
       waveform_(processor),
       processor_(processor) {
-    std::ranges::for_each(std::array<juce::Component*, 39>{
+    std::ranges::for_each(std::array<juce::Component*, 40>{
              &sweepOctaves_, &sweepMs_, &sweepShape_, &keyTracking_, &snapOctaves_, &snapMs_,
-             &bodyTone_, &bodyModel_, &bodyModelExtra_, &bodyColor_, &bodyDetail_, &bodyFold_, &bodyDamping_, &knockHz_, &knockDb_, &toneHz_, &subLevel_, &subOctave_, &startPhase_,
+             &bodyTone_, &bodyModel_, &bodyModelExtra_, &bodyColor_, &bodyDetail_, &bodyFold_, &bodyDamping_, &knockHz_, &knockDb_, &boxCut_, &toneHz_, &subLevel_, &subOctave_, &startPhase_,
              &clickType_, &clickLevel_, &clickHz_, &clickMs_, &clickPunch_, &attack_, &hold_, &decay_, &decayShape_, &subTail_, &lowCut_,
              &eqLow_, &eqMid_, &eqHigh_, &stereoWidth_, &output_, &ceiling_, &limiter_, &meter_, &waveform_},
         [this](juce::Component* component) { addAndMakeVisible(component); });
@@ -211,6 +212,7 @@ KickSynthPanel::KickSynthPanel(OpenEdmKickProcessor& processor)
     subTail_.setTooltip("Let the clean sub decay longer than the body. Zero follows the body envelope.");
     lowCut_.setTooltip("Cut the lows of the whole kick, also with Hold MIDI notes on.");
     knockDb_.setTooltip("A resonant mid-bass knock for more impact on smaller speakers.");
+    boxCut_.setTooltip("Attenuate 330 Hz mid-bass boxiness from the kick body.");
     subLevel_.setTooltip("Blend a clean fundamental under the kick body.");
     clickLevel_.setTooltip("Add a short beater transient ahead of the body.");
     eqLow_.setTooltip(::suite::eq::kLowTip);
@@ -267,7 +269,7 @@ KickSynthPanel::~KickSynthPanel() {
 
 void KickSynthPanel::setAdvancedMode(bool advanced) {
     advancedMode_ = advanced;
-    setControlsVisible({ &sweepShape_, &snapOctaves_, &snapMs_, &knockHz_,
+    setControlsVisible({ &sweepShape_, &snapOctaves_, &snapMs_, &knockHz_, &boxCut_,
                          &toneHz_, &subOctave_, &startPhase_, &bodyColor_, &bodyDetail_, &bodyFold_, &bodyDamping_, &attack_, &decayShape_, &subTail_, &lowCut_ }, advanced);
     heldNotes_ = ampEnabled_.button().getToggleState();
     setControlsVisible({ &hold_, &decay_ }, advanced || !heldNotes_);
@@ -334,7 +336,7 @@ void KickSynthPanel::resized() {
         const int innerHeight = std::max(0, cards[1].getHeight() - kCardHeader - 4);
         auto row = juce::Rectangle<int>(cards[1].getX() + 8, cards[1].getY() + kCardHeader,
                                         cards[1].getWidth() - 16, innerHeight / rowCount);
-        layoutWeightedRow(row, { {&bodyModel_, 1.4f}, {&bodyModelExtra_, 1.4f},
+        layoutWeightedRow(row, { {&bodyModel_, 1.48f}, {&bodyModelExtra_, 1.68f},
                                  {&subLevel_, 1.0f}, {&knockDb_, 1.0f}, {&bodyTone_, 1.0f} }, 1);
     }
     {
@@ -359,7 +361,7 @@ void KickSynthPanel::resized() {
     if (!advancedMode_) return;
     placeRow(cards[0], 1, 2, { &snapOctaves_, &snapMs_ });
     placeRow(cards[1], 1, 3, { &bodyColor_, &bodyDetail_, &bodyFold_, &bodyDamping_ });
-    placeRow(cards[1], 2, 3, { &knockHz_, &toneHz_, &subOctave_, &startPhase_ });
+    placeRow(cards[1], 2, 3, { &knockHz_, &boxCut_, &toneHz_, &subOctave_, &startPhase_ });
     placeRow(cards[3], 1, 2, { &attack_, &lowCut_, &subTail_ });
 }
 

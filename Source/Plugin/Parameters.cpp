@@ -199,13 +199,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout() {
     addFloat(layout, kToneHz, "Body Tone", skewedRange(300.0f, 20000.0f, 9000.0f), 9000.0f, kFormatHz);
     addFloat(layout, kSubLevel, "Sub Level", { 0.0f, 1.0f }, 0.35f, kFormatPercent);
     addFloat(layout, kStartPhase, "Start Phase", { 0.0f, 1.0f }, 0.5f, kFormatPercent);
-    addChoice(layout, kClickType, "Transient Source", { "Beater", "Noise", "Tick", "Analog" }, 0);
+    addChoice(layout, kClickType, "Transient Source", { "Beater", "Noise", "Tick", "Analog", "Acoustic", "Hard Tok" }, 0);
     addFloat(layout, kClickLevel, "Transient Level", { 0.0f, 1.0f }, 0.45f, kFormatPercent);
     addFloat(layout, kClickHz, "Transient Tone", skewedRange(500.0f, 14000.0f, 3500.0f), 3500.0f, kFormatHz);
     addFloat(layout, kClickMs, "Transient Length", skewedRange(0.5f, 40.0f, 6.0f), 6.0f, kFormatMs);
     addFloat(layout, kAttackMs, "Attack", { 0.05f, 10.0f }, 0.15f, kFormatMs);
     addFloat(layout, kHoldMs, "Hold", { 0.0f, 400.0f }, 45.0f, kFormatMs);
-    addFloat(layout, kDecayMs, "Decay", skewedRange(1.0f, 1500.0f, 300.0f), 300.0f, kFormatMs);
+    addFloat(layout, kDecayMs, "Decay", skewedRange(1.0f, 2500.0f, 300.0f), 300.0f, kFormatMs);
     addFloat(layout, kDecayShape, "Decay Curve", { -1.0f, 1.0f }, 0.5f, kFormatBipolar);
     addFloat(layout, kLowCutHz, "Low Cut", skewedRange(10.0f, 90.0f, 25.0f), 25.0f, kFormatHz);
 
@@ -264,12 +264,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout() {
     addFloat(layout, kBodyColor, "Body Color", { 0.0f, 1.0f }, 0.5f, kFormatPercent, 7);
     addFloat(layout, kBodyFold, "Body Fold", { 0.0f, 1.0f }, 0.0f, kFormatPercent, 7);
     addFloat(layout, kBodyDamping, "Body Damping", { 0.0f, 1.0f }, 0.0f, kFormatPercent, 7);
-    addChoice(layout, kBodyModelExtra, "More Body Models", { "Off", "Wavetable", "Cross FM", "Coupled head", "Twin-T", "Modal drum", "808/909 mix" }, 0, 8);
+    addChoice(layout, kBodyModelExtra, "More Body Models",
+              { "Off", "Wavetable", "Cross FM", "Coupled head", "Twin-T", "Modal drum", "808/909 mix", "Hard Tok", "Acoustic shell", "Sub impact" }, 0, 8);
     addFloat(layout, kBodyDetail, "Body Detail", { 0.0f, 1.0f }, 0.5f, kFormatPercent, 8);
-    addFloat(layout, kSubTailMs, "Sub Tail", { 0.0f, 1500.0f }, 0.0f, kFormatMs, 8);
+    addFloat(layout, kSubTailMs, "Sub Tail", { 0.0f, 2500.0f }, 0.0f, kFormatMs, 8);
     addBool(layout, kMonoMode, "Mono Mode", false, 9);
     addFloat(layout, kHighPassVelocity, "High Pass Velocity", { -1.0f, 1.0f, 0.01f }, 0.0f, kFormatBipolar, 10);
     addFloat(layout, kLowPassVelocity, "Low Pass Velocity", { -1.0f, 1.0f, 0.01f }, 0.0f, kFormatBipolar, 10);
+    addFloat(layout, kBoxCutDb, "Box Cut", { 0.0f, 18.0f }, 0.0f, kFormatDb, 11);
     return layout;
 }
 

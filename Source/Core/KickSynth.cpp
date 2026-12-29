@@ -11,7 +11,7 @@ namespace openedmkick::core {
 namespace {
 
 constexpr float kMinHitMs = 15.0f;
-constexpr float kMaxHitMs = 2000.0f;
+constexpr float kMaxHitMs = 3000.0f;
 constexpr float kTwoPi = 2.0f * std::numbers::pi_v<float>;
 
 [[nodiscard]] float finiteClamp(float value, float fallback, float low, float high) noexcept {
@@ -100,7 +100,7 @@ float amplitudeAt(float timeMs, const KickSettings& settings) noexcept {
     const float time = std::max(0.0f, std::isfinite(timeMs) ? timeMs : 0.0f);
     const float attack = finiteClamp(settings.attackMs, 0.15f, 0.05f, 10.0f);
     const float hold = finiteClamp(settings.holdMs, 45.0f, 0.0f, 400.0f);
-    const float decay = finiteClamp(settings.decayMs, 300.0f, 1.0f, 1500.0f);
+    const float decay = finiteClamp(settings.decayMs, 300.0f, 1.0f, 2500.0f);
     if (time < attack) return time / attack;
     if (time < attack + hold) return 1.0f;
     return shapedFall((time - attack - hold) / decay, settings.decayShape);
@@ -109,8 +109,8 @@ float amplitudeAt(float timeMs, const KickSettings& settings) noexcept {
 float hitLengthMs(const KickSettings& settings) noexcept {
     const float attack = finiteClamp(settings.attackMs, 0.15f, 0.05f, 10.0f);
     const float hold = finiteClamp(settings.holdMs, 45.0f, 0.0f, 400.0f);
-    const float decay = finiteClamp(settings.decayMs, 300.0f, 1.0f, 1500.0f);
-    const float subTail = finiteClamp(settings.subTailMs, 0.0f, 0.0f, 1500.0f);
+    const float decay = finiteClamp(settings.decayMs, 300.0f, 1.0f, 2500.0f);
+    const float subTail = finiteClamp(settings.subTailMs, 0.0f, 0.0f, 2500.0f);
     return std::clamp(attack + hold + std::max(decay, subTail), kMinHitMs, kMaxHitMs);
 }
 
@@ -130,7 +130,8 @@ void KickVoice::startState(const KickSettings& settings, int midiNote, float vel
     const float carried = active_ ? previousSample_ : 0.0f;
     const bool resume = active_;
     settings_ = settings;
-    settings_.bodyModel = static_cast<KickBodyModel>(std::clamp(static_cast<int>(settings_.bodyModel), 0, 11));
+    settings_.clickType = static_cast<ClickType>(std::clamp(static_cast<int>(settings_.clickType), 0, 5));
+    settings_.bodyModel = static_cast<KickBodyModel>(std::clamp(static_cast<int>(settings_.bodyModel), 0, 14));
     const float transpose = finiteClamp(layer.transposeSemitones, 0, -24, 24);
     const float tracking = finiteClamp(settings.keyTracking, 1.0f, 0.0f, 1.0f);
     const float midiRatio = noteFrequencyHz(midiNote) / noteFrequencyHz(kDefaultMidiNote);
@@ -146,9 +147,9 @@ void KickVoice::startState(const KickSettings& settings, int midiNote, float vel
     settings_.sweepOctaves *= sweepScale;
     settings_.snapOctaves *= sweepScale;
     if (layer_.sound == DrumSoundType::kick) {
-        const float layerDecay = finiteClamp(layer_.decayMs, 300.0f, 5.0f, 1500.0f);
-        settings_.decayMs = finiteClamp(settings_.decayMs, 300.0f, 1.0f, 1500.0f) * (layerDecay / 300.0f);
-        settings_.decayMs = finiteClamp(settings_.decayMs, 300.0f, 1.0f, 1500.0f);
+        const float layerDecay = finiteClamp(layer_.decayMs, 300.0f, 5.0f, 2500.0f);
+        settings_.decayMs = finiteClamp(settings_.decayMs, 300.0f, 1.0f, 2500.0f) * (layerDecay / 300.0f);
+        settings_.decayMs = finiteClamp(settings_.decayMs, 300.0f, 1.0f, 2500.0f);
     }
     active_ = true;
     reversing_ = false;
@@ -173,7 +174,7 @@ void KickVoice::startState(const KickSettings& settings, int midiNote, float vel
     membraneVelocity_ = 0.0f;
     ringPosition_.fill(0.0f);
     ringVelocity_.fill(0.0f);
-    const float membraneSeconds = finiteClamp(settings_.decayMs, 300.0f, 1.0f, 1500.0f) * 0.001f;
+    const float membraneSeconds = finiteClamp(settings_.decayMs, 300.0f, 1.0f, 2500.0f) * 0.001f;
     membraneDamping_ = std::exp(-1.0f / (membraneSeconds * static_cast<float>(osRate_)));
     subPhase_ = phase_;
     subOctavePhase_ = phase_ * 0.5;
@@ -187,7 +188,7 @@ void KickVoice::startState(const KickSettings& settings, int midiNote, float vel
     releaseStart_ = -1;
     releaseLength_ = static_cast<int64_t>(std::ceil(finiteClamp(settings_.ampReleaseMs, 300, 0, 20000) * osRate_ * 0.001));
     hostIndex_ = 0;
-    float lengthMs = finiteClamp(layer_.decayMs, 180.0f, 5.0f, 1500.0f);
+    float lengthMs = finiteClamp(layer_.decayMs, 180.0f, 5.0f, 2500.0f);
     if (layer_.sound == DrumSoundType::kick) lengthMs = hitLengthMs(settings_);
     hostLength_ = std::max<int64_t>(1, static_cast<int64_t>(std::ceil(hostRate_ * lengthMs * 0.001f)));
     if (settings_.ampEnabled) hostLength_ = std::numeric_limits<int64_t>::max();
@@ -203,6 +204,7 @@ void KickVoice::startState(const KickSettings& settings, int midiNote, float vel
     previousSample_ = 0.0f;
     decimator_.reset();
     knock_.reset();
+    boxCut_.reset();
     bodyResonator_.reset();
     analogAttack_.reset();
     tone_.reset();
@@ -216,11 +218,14 @@ void KickVoice::startState(const KickSettings& settings, int midiNote, float vel
     analogNoise_.seed(seedValue ^ 0xA17C9E31u);
     knockHz_ = track(finiteClamp(settings_.knockHz, 180.0f, 60.0f, 800.0f));
     knockDb_ = finiteClamp(settings_.knockDb, 6.0f, 0.0f, 18.0f);
+    boxCutHz_ = track(375.0f);
+    boxCutDb_ = finiteClamp(settings_.boxCutDb, 0.0f, 0.0f, 18.0f);
     const float safeTone = track(finiteClamp(settings_.toneHz, 9000.0f, 300.0f, 20000.0f));
     const float safeLowCut = track(finiteClamp(settings_.lowCutHz, 25.0f, 10.0f, 90.0f));
     clickFrequencyHz_ = track(finiteClamp(settings_.clickHz, 3500.0f, 500.0f, 14000.0f));
     const float safeClickHz = clickFrequencyHz_;
     knock_.c = dsp::peakCoeffs(knockHz_, 1.05, knockDb_, osRate_);
+    boxCut_.c = dsp::peakCoeffs(boxCutHz_, 0.72, -boxCutDb_, osRate_);
     tone_.c = dsp::lowpassCoeffs(safeTone, 0.707, osRate_);
     lowCut_.c = dsp::highpassCoeffs(safeLowCut, 0.707, osRate_);
     clickFilter_.c = dsp::bandpassCoeffs(safeClickHz, 0.75, osRate_);
@@ -360,6 +365,9 @@ void KickVoice::reset() noexcept {
     snareCombLp_ = 0.0f;
     decimator_.reset();
     knock_.reset();
+    boxCut_.reset();
+    bodyResonator_.reset();
+    analogAttack_.reset();
     tone_.reset();
     lowCut_.reset();
     clickFilter_.reset();
@@ -374,7 +382,62 @@ float KickVoice::renderClick(float timeMs) noexcept {
     if (timeMs >= duration) return 0.0f;
     const float attack = std::min(1.0f, timeMs / 0.14f);
     const float nyquist = static_cast<float>(osRate_ * 0.45);
-    const float baseHz = std::clamp(clickFrequencyHz_, 500.0f, 8000.0f);
+    const float baseHz = std::clamp(clickFrequencyHz_, 500.0f, std::min(14000.0f, nyquist * 0.92f));
+    const float osScale = std::sqrt(static_cast<float>(std::max(1, decimator_.factor())));
+    const float highAirBlend = std::clamp((clickFrequencyHz_ - 4200.0f) / 7200.0f, 0.0f, 1.0f);
+    if (settings_.clickType == ClickType::acoustic) {
+        const float feltAttack = std::min(1.0f, timeMs / 0.28f);
+        const float skinBaseHz = std::clamp(baseHz * 0.48f, 340.0f, 3800.0f);
+        const float skinDrop = 1.0f + 0.32f * shapedFall(timeMs / duration, 0.35f);
+        constexpr std::array<float, 4> skinRatios{ 1.0f, 1.58f, 2.24f, 3.12f };
+        constexpr std::array<float, 4> skinGains{ 0.46f, 0.30f, 0.22f, 0.18f };
+        constexpr std::array<float, 4> skinDecays{ 3.8f, 5.4f, 7.8f, 11.5f };
+        float skinAndHoop = 0.0f;
+        std::ranges::for_each(std::views::iota(size_t{ 0 }, clickModalPhases_.size()), [&](size_t mode) {
+            const float modeHz = skinBaseHz * skinRatios[mode] * skinDrop;
+            if (modeHz >= nyquist) return;
+            const float margin = std::clamp((nyquist - modeHz) / (nyquist * 0.15f), 0.0f, 1.0f);
+            const float bandFade = 0.5f - 0.5f * std::cos(std::numbers::pi_v<float> * margin);
+            const float modeAttack = mode < 2 ? feltAttack : attack;
+            const float modeEnv = std::exp(-timeMs * skinDecays[mode] / duration) * modeAttack;
+            skinAndHoop += skinGains[mode] * modeEnv * bandFade * std::sin(static_cast<float>(clickModalPhases_[mode]) * kTwoPi);
+            clickModalPhases_[mode] += static_cast<double>(modeHz) / osRate_;
+            clickModalPhases_[mode] -= std::floor(clickModalPhases_[mode]);
+        });
+        const float pink = noise_.nextPink();
+        const float hoopVelvet = noise_.nextVelvet(3200.0 + 3400.0 * velocity_, osRate_) * std::exp(-timeMs * 9.5f / duration);
+        const float leatherSnap = (noise_.next() / osScale) * highAirBlend * 0.72f * std::exp(-timeMs * 8.0f / duration) * attack;
+        const float puff = (pink * 0.42f + clickFilter_.process(pink * 0.85f + hoopVelvet * 1.35f) * osScale * 1.05f + leatherSnap)
+            * std::exp(-timeMs * 3.9f / duration) * feltAttack;
+        return (skinAndHoop * 0.68f + puff * 0.58f) * level * std::sqrt(velocity_);
+    }
+    if (settings_.clickType == ClickType::hardTok) {
+        const float tokLowHz = std::clamp(baseHz * 0.34f, 850.0f, 2100.0f);
+        const float tokHighHz = std::clamp(baseHz * 0.95f, std::max(1850.0f, tokLowHz + 350.0f), 5400.0f);
+        const float tokHz = std::lerp(tokLowHz, tokHighHz, shapedFall(timeMs / duration, 0.45f));
+        float carrier = 0.0f;
+        if (tokHz < nyquist) {
+            const float fade0 = std::clamp((nyquist - tokHz) / (nyquist * 0.15f), 0.0f, 1.0f);
+            carrier += fade0 * std::sin(static_cast<float>(clickModalPhases_[0]) * kTwoPi);
+            clickModalPhases_[0] += static_cast<double>(tokHz) / osRate_;
+            clickModalPhases_[0] -= std::floor(clickModalPhases_[0]);
+        }
+        const float overtoneHz = tokHz * 1.78f;
+        if (overtoneHz < nyquist) {
+            const float fade1 = std::clamp((nyquist - overtoneHz) / (nyquist * 0.15f), 0.0f, 1.0f);
+            carrier += 0.36f * fade1 * std::sin(static_cast<float>(clickModalPhases_[1]) * kTwoPi);
+            clickModalPhases_[1] += static_cast<double>(overtoneHz) / osRate_;
+            clickModalPhases_[1] -= std::floor(clickModalPhases_[1]);
+        }
+        const float drive = 1.9f + 0.7f * velocity_;
+        constexpr float kBias = 0.30f;
+        const float folded = std::sin((carrier * drive + kBias) * 1.45f) - std::sin(kBias * 1.45f);
+        const float tokEnv = std::exp(-timeMs * 3.6f / duration) * attack;
+        const float crispSnap = (noise_.next() / osScale) * highAirBlend * 0.58f * std::exp(-timeMs * 8.5f / duration) * attack;
+        const float bite = clickFilter_.process(noise_.nextPink() * 0.6f + noise_.nextVelvet(4200.0 + 2800.0 * velocity_, osRate_) * 1.45f)
+            * osScale * std::exp(-timeMs * 9.0f / duration) * attack + crispSnap;
+        return (folded * 0.78f * tokEnv + bite * 0.42f) * level * std::sqrt(velocity_);
+    }
     float pitchDrop = 1.0f;
     if (settings_.clickType == ClickType::analog) pitchDrop += 0.8f * shapedFall(timeMs / duration, 0.5f);
 
@@ -393,11 +456,11 @@ float KickVoice::renderClick(float timeMs) noexcept {
         clickModalPhases_[mode] -= std::floor(clickModalPhases_[mode]);
     });
 
-    const float osScale = std::sqrt(static_cast<float>(std::max(1, decimator_.factor())));
     const float pink = noise_.nextPink();
     const float velvetEnv = std::exp(-timeMs * 9.0f / duration);
     const float velvet = noise_.nextVelvet(3400.0 + 2600.0 * velocity_, osRate_) * velvetEnv;
-    const float skinBurst = clickFilter_.process(pink * 0.75f + velvet * 1.35f) * osScale * 1.45f;
+    const float airSnap = (noise_.next() / osScale) * highAirBlend * 0.85f;
+    const float skinBurst = clickFilter_.process(pink * 0.75f + velvet * 1.35f) * osScale * 1.45f + airSnap;
     const float burstEnv = std::exp(-timeMs * 5.2f / duration) * attack;
     float modalMix = 0.72f;
     if (settings_.clickType == ClickType::noise) modalMix = 0.0f;
@@ -568,8 +631,75 @@ float KickVoice::renderOversampled() noexcept {
             analog808Phase_ -= std::floor(analog808Phase_);
             analog909Phase_ -= std::floor(analog909Phase_);
         }
+        if (settings_.bodyModel == KickBodyModel::hardTok) {
+            const float tokFrequency = frequency * (2.1f + 3.4f * detail);
+            const float tokFade = std::clamp((nyquist - tokFrequency) / (nyquist * 0.15f), 0.0f, 1.0f);
+            const float tokCarrier = tokFade * std::sin(static_cast<float>(modalPhases_[0]) * kTwoPi);
+            modalPhases_[0] += std::min(tokFrequency, nyquist) / osRate_;
+            modalPhases_[0] -= std::floor(modalPhases_[0]);
+            const float tokWindowMs = 30.0f + 50.0f * detail;
+            const float tokEnv = shapedFall(timeMs / tokWindowMs, 0.35f);
+            const float tokDrive = 1.45f + 2.55f * color;
+            const float tokBias = 0.26f + 0.16f * color;
+            const float tokFolded = (std::sin((tokCarrier * tokDrive + tokBias) * 1.4f) - std::sin(tokBias * 1.4f)) * tokEnv;
+            const float secondFade = std::clamp((nyquist - frequency * 2.0f) / (nyquist * 0.15f), 0.0f, 1.0f);
+            const float punchBody = fundamental + 0.22f * secondFade * std::sin(bodyPhase * 2.0f) * std::exp(-timeMs / (42.0f + 26.0f * detail));
+            oscillator = punchBody + color * 0.95f * tokFolded;
+        }
+        if (settings_.bodyModel == KickBodyModel::acousticShell) {
+            constexpr std::array<float, 4> shellRatios{ 1.0f, 1.54f, 2.18f, 2.83f };
+            constexpr std::array<float, 4> shellGains{ 0.42f, 0.34f, 0.23f, 0.15f };
+            float shellModes = 0.0f;
+            std::ranges::for_each(std::views::iota(size_t{ 0 }, shellRatios.size()), [&](size_t i) {
+                float ratio = 1.0f + (shellRatios[i] - 1.0f) * (0.72f + 0.56f * detail);
+                if (i == 0) ratio = 0.97f + 0.06f * detail;
+                const float modeFrequency = frequency * ratio;
+                const float fade = std::clamp((nyquist - modeFrequency) / (nyquist * 0.15f), 0.0f, 1.0f);
+                const float modeDecayMs = (36.0f + 110.0f * detail) / (1.0f + 0.65f * static_cast<float>(i));
+                const float decay = std::exp(-timeMs / modeDecayMs);
+                shellModes += shellGains[i] * fade * decay * std::sin(static_cast<float>(modalPhases_[i]) * kTwoPi);
+                modalPhases_[i] += std::min(modeFrequency, nyquist) / osRate_;
+                modalPhases_[i] -= std::floor(modalPhases_[i]);
+            });
+            float airPuff = 0.0f;
+            if (timeMs < 24.0f) {
+                if ((osIndex_ & 31) == 0)
+                    bodyResonator_.c = dsp::bandpassCoeffs(std::min(static_cast<double>(frequency * 2.3f + 130.0f), osRate_ * 0.4), 1.35, osRate_);
+                airPuff = bodyResonator_.process(analogNoise_.nextPink()) * shapedFall(timeMs / 24.0f, 0.35f);
+            }
+            oscillator = fundamental * 0.78f + shellModes * (0.35f + 0.65f * color) + airPuff * (0.65f * color);
+        }
+        if (settings_.bodyModel == KickBodyModel::subImpact) {
+            const float bloomRise = 1.0f - 0.65f * std::exp(-timeMs / (10.0f + 30.0f * detail));
+            const float bloomSustain = std::exp(-timeMs / (160.0f + 540.0f * detail));
+            const float bloomEnv = bloomRise * bloomSustain;
+            const float subHarm = std::sin(static_cast<float>(subOctavePhase_) * kTwoPi);
+            const float secondFade = std::clamp((nyquist - frequency * 2.0f) / (nyquist * 0.15f), 0.0f, 1.0f);
+            const float thirdFade = std::clamp((nyquist - frequency * 3.0f) / (nyquist * 0.15f), 0.0f, 1.0f);
+            const float secondHarm = std::sin(bodyPhase * 2.0f) * secondFade;
+            const float thirdHarm = std::sin(bodyPhase * 3.0f) * thirdFade;
+            const float rumble = fundamental * (0.86f + 0.20f * detail * bloomEnv)
+                + (0.26f + 0.24f * detail) * bloomEnv * subHarm
+                + 0.24f * bloomEnv * secondHarm
+                + 0.08f * bloomEnv * thirdHarm;
+            const float bloomDrive = 1.0f + 2.3f * color * (0.35f + 0.65f * bloomEnv);
+            const float bloomBias = 0.22f * color * bloomEnv;
+            const float saturated = (std::tanh(rumble * bloomDrive + bloomBias) - std::tanh(bloomBias))
+                / std::max(1.0f, bloomDrive * 0.62f);
+            const float washDecayMs = 85.0f + 375.0f * detail;
+            float impactWash = 0.0f;
+            if (timeMs < washDecayMs * 3.5f && detail > 0.04f) {
+                const float osScale = std::sqrt(static_cast<float>(std::max(1, decimator_.factor())));
+                const float washAir = analogNoise_.nextPink() * 0.55f + (analogNoise_.next() / osScale) * 0.35f;
+                const float washMid = analogAttack_.process(washAir) * osScale * 0.65f;
+                const float washEnv = std::min(1.0f, timeMs / 2.2f) * std::exp(-timeMs / washDecayMs);
+                impactWash = (washAir * 0.28f + washMid * 0.34f) * detail * washEnv;
+            }
+            oscillator = std::lerp(rumble, saturated, color) + impactWash;
+        }
         if (settings_.bodyModel != KickBodyModel::classic) oscillator += harmonics;
         float body = knock_.process(oscillator);
+        if (boxCutDb_ > 0.01f) body = boxCut_.process(body);
         const float fold = finiteClamp(settings_.bodyFold, 0.0f, 0.0f, 1.0f);
         if (fold > 0.0f) {
             const float folded = std::sin(body * (1.0f + 6.0f * fold) * std::numbers::pi_v<float> * 0.5f);
@@ -593,7 +723,7 @@ float KickVoice::renderOversampled() noexcept {
         float punchGain = 1.0f;
         if (punchAmount > 0.0f && timeMs < 45.0f) punchGain += punchAmount * 0.55f * std::exp(-timeMs / 4.5f);
         float preSat = (mixed + click) * punchGain * envelope;
-        const float subTail = finiteClamp(settings_.subTailMs, 0.0f, 0.0f, 1500.0f);
+        const float subTail = finiteClamp(settings_.subTailMs, 0.0f, 0.0f, 2500.0f);
         if (!settings_.ampEnabled && subTail > settings_.decayMs) {
             const float attack = finiteClamp(settings_.attackMs, 0.15f, 0.05f, 10.0f);
             const float hold = finiteClamp(settings_.holdMs, 45.0f, 0.0f, 400.0f);
@@ -736,10 +866,10 @@ std::vector<float> renderLayeredKick(const KickSettings& settings,
         auto preview = settings;
         preview.ampEnabled = false;
         voices[index].start(preview, midiNote, 1.0f, layer);
-        float layerLength = finiteClamp(layer.decayMs, 180.0f, 5.0f, 1500.0f);
+        float layerLength = finiteClamp(layer.decayMs, 180.0f, 5.0f, 2500.0f);
         if (layer.sound == DrumSoundType::kick)
-            layerLength = hitLengthMs(settings) * finiteClamp(layer.decayMs, 300.0f, 5.0f, 1500.0f) / 300.0f;
-        lengthMs = std::max(lengthMs, std::min(2000.0f, layerLength));
+            layerLength = hitLengthMs(settings) * finiteClamp(layer.decayMs, 300.0f, 5.0f, 2500.0f) / 300.0f;
+        lengthMs = std::max(lengthMs, std::min(kMaxHitMs, layerLength));
     });
 
     std::vector<float> samples;

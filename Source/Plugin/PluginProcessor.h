@@ -253,6 +253,7 @@ private:
         std::atomic<float>* bodyDetail;
         std::atomic<float>* subTailMs;
         std::atomic<float>* monoMode;
+        std::atomic<float>* boxCutDb;
     };
 
     static constexpr size_t kMaxMidiEvents = 65536;

@@ -69,6 +69,7 @@ private:
     Knob bodyDamping_;
     Knob knockHz_;
     Knob knockDb_;
+    Knob boxCut_;
     Knob toneHz_;
     Knob subLevel_;
     Knob subOctave_;

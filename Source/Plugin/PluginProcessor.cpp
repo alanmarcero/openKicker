@@ -48,7 +48,7 @@ OpenEdmKickProcessor::OpenEdmKickProcessor()
               raw(params::kEqMidDb), raw(params::kEqHighFreq), raw(params::kEqHighDb),
               raw(params::kKeyTracking), raw(params::kBodyModel), raw(params::kBodyColor), raw(params::kBodyFold),
               raw(params::kBodyDamping), raw(params::kBodyModelExtra), raw(params::kBodyDetail), raw(params::kSubTailMs),
-              raw(params::kMonoMode)
+              raw(params::kMonoMode), raw(params::kBoxCutDb)
           };
       }()) {
     setLatencySamples(core::KickEngine::kLatencySamples);
@@ -190,14 +190,14 @@ bool OpenEdmKickProcessor::isBusesLayoutSupported(const BusesLayout& layouts) co
 
 openedmkick::core::KickSettings OpenEdmKickProcessor::currentSynthSettings() const noexcept {
     const auto choice = [](const std::atomic<float>* value) { return static_cast<int>(value->load()); };
-    const int additionalModel = std::clamp(choice(values_.bodyModelExtra), 0, 6);
+    const int additionalModel = std::clamp(choice(values_.bodyModelExtra), 0, 9);
     const int bodyModel = additionalModel > 0 ? 5 + additionalModel : std::clamp(choice(values_.bodyModel), 0, 5);
     return openedmkick::core::KickSettings{
         values_.sweepOctaves->load(), values_.sweepMs->load(), values_.sweepShape->load(),
         values_.snapOctaves->load(), values_.snapMs->load(), values_.bodyTone->load(),
         values_.knockHz->load(), values_.knockDb->load(),
         values_.toneHz->load(), values_.subLevel->load(), values_.startPhase->load(),
-        static_cast<openedmkick::core::ClickType>(choice(values_.clickType)), values_.clickLevel->load(),
+        static_cast<openedmkick::core::ClickType>(std::clamp(choice(values_.clickType), 0, 5)), values_.clickLevel->load(),
         values_.clickHz->load(), values_.clickMs->load(), values_.attackMs->load(),
         values_.holdMs->load(), values_.decayMs->load(), values_.decayShape->load(),
         values_.lowCutHz->load(),
@@ -206,7 +206,7 @@ openedmkick::core::KickSettings OpenEdmKickProcessor::currentSynthSettings() con
         values_.subOctave->load(), values_.clickPunch->load(), values_.keyTracking->load(),
         static_cast<core::KickBodyModel>(bodyModel),
         values_.bodyColor->load(), values_.bodyFold->load(), values_.bodyDamping->load(),
-        values_.bodyDetail->load(), values_.subTailMs->load()
+        values_.bodyDetail->load(), values_.subTailMs->load(), values_.boxCutDb->load()
     };
 }
 

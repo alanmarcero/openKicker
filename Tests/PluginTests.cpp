@@ -104,10 +104,11 @@ TEST_CASE("Body model controls survive a session and factory presets reset them"
 TEST_CASE("Older sessions default to the original body sound", "[plugin][synth]") {
     OpenEdmKickProcessor processor;
     auto legacy = processor.parameters.copyState();
-    for (const auto* id : {"body_model", "body_color", "body_fold", "body_damping", "body_model_extra", "body_detail", "sub_tail_ms"})
+    for (const auto* id : {"body_model", "body_color", "body_fold", "body_damping", "body_model_extra", "body_detail", "sub_tail_ms", "box_cut_db"})
         legacy.removeChild(legacy.getChildWithProperty("id", id), nullptr);
     setParam(processor, "body_model", 5.0f);
     setParam(processor, "body_fold", 1.0f);
+    setParam(processor, "box_cut_db", 12.0f);
     juce::MemoryBlock saved;
     juce::AudioProcessor::copyXmlToBinary(*legacy.createXml(), saved);
     processor.setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
@@ -115,6 +116,7 @@ TEST_CASE("Older sessions default to the original body sound", "[plugin][synth]"
     REQUIRE(settings.bodyModel == openedmkick::core::KickBodyModel::classic);
     REQUIRE_THAT(settings.bodyFold, WithinAbs(0.0f, 0.001f));
     REQUIRE_THAT(settings.bodyDamping, WithinAbs(0.0f, 0.001f));
+    REQUIRE_THAT(settings.boxCutDb, WithinAbs(0.0f, 0.001f));
 }
 
 TEST_CASE("The selected body model changes the MIDI-triggered plugin output", "[plugin][synth]") {
@@ -160,7 +162,7 @@ TEST_CASE("Additional kick models and sub tail restore without changing the orig
 }
 
 TEST_CASE("New kick models do not allocate while processing MIDI audio", "[plugin][synth][realtime]") {
-    for (int model = 1; model <= 6; ++model) {
+    std::ranges::for_each(std::views::iota(1, 10), [](int model) {
         OpenEdmKickProcessor processor;
         processor.prepareToPlay(48000.0, 512);
         setParam(processor, "body_model_extra", static_cast<float>(model));
@@ -174,7 +176,69 @@ TEST_CASE("New kick models do not allocate while processing MIDI audio", "[plugi
         CAPTURE(model);
         REQUIRE(allocations == 0);
         REQUIRE(audio.getMagnitude(0, 512) > 0.001f);
-    }
+    });
+    std::ranges::for_each(std::array{ 4, 5 }, [](int click) {
+        OpenEdmKickProcessor processor;
+        processor.prepareToPlay(48000.0, 512);
+        setParam(processor, "click_type", static_cast<float>(click));
+        setParam(processor, "click_level", 0.9f);
+        juce::AudioBuffer<float> audio(2, 512);
+        juce::MidiBuffer midi;
+        midi.addEvent(juce::MidiMessage::noteOn(1, 60, 1.0f), 0);
+        size_t allocations = 0;
+        callbackAllocations = &allocations;
+        processor.processBlock(audio, midi);
+        callbackAllocations = nullptr;
+        CAPTURE(click);
+        REQUIRE(allocations == 0);
+        REQUIRE(audio.getMagnitude(0, 512) > 0.001f);
+    });
+}
+
+TEST_CASE("Box cut attenuates 330 Hz mid-boxiness and persists through plugin state", "[plugin][synth][boxcut]") {
+    const auto measure330Hz = [](float cutDb, float subLevel) {
+        OpenEdmKickProcessor processor;
+        processor.prepareToPlay(48000.0, 4096);
+        processor.setZeroLatencyMode(true);
+        setParam(processor, "limiter_enabled", 0.0f);
+        setParam(processor, "body_model_extra", 7.0f);
+        setParam(processor, "body_color", 0.85f);
+        setParam(processor, "sub_level", subLevel);
+        setParam(processor, "click_level", 0.0f);
+        setParam(processor, "box_cut_db", cutDb);
+        juce::AudioBuffer<float> audio(2, 4096);
+        juce::MidiBuffer midi;
+        midi.addEvent(juce::MidiMessage::noteOn(1, 60, 1.0f), 0);
+        processor.processBlock(audio, midi);
+        const double coeff = 2.0 * std::cos(2.0 * std::numbers::pi * 330.0 / 48000.0);
+        double s1 = 0.0;
+        double s2 = 0.0;
+        std::ranges::for_each(std::views::iota(0, audio.getNumSamples()), [&](int i) {
+            const double s0 = static_cast<double>(audio.getSample(0, i)) + coeff * s1 - s2;
+            s2 = s1;
+            s1 = s0;
+        });
+        return std::sqrt(std::max(0.0, s1 * s1 + s2 * s2 - coeff * s1 * s2));
+    };
+    const double bodyDry330 = measure330Hz(0.0f, 0.0f);
+    const double bodyCut330 = measure330Hz(12.0f, 0.0f);
+    REQUIRE(bodyDry330 > 1.0);
+    REQUIRE(bodyCut330 < bodyDry330 * 0.55);
+    REQUIRE(measure330Hz(12.0f, 0.65f) < measure330Hz(0.0f, 0.65f) * 0.75);
+
+    OpenEdmKickProcessor source;
+    setParam(source, "box_cut_db", 12.0f);
+    setParam(source, "decay_ms", 2200.0f);
+    setParam(source, "sub_tail_ms", 2400.0f);
+    juce::MemoryBlock state;
+    source.getStateInformation(state);
+    OpenEdmKickProcessor restored;
+    restored.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+    REQUIRE_THAT(restored.currentSynthSettings().boxCutDb, WithinAbs(12.0f, 0.05f));
+    REQUIRE_THAT(restored.currentSynthSettings().decayMs, WithinAbs(2200.0f, 1.0f));
+    REQUIRE_THAT(restored.currentSynthSettings().subTailMs, WithinAbs(2400.0f, 1.0f));
+    restored.setCurrentProgram(0);
+    REQUIRE_THAT(restored.currentSynthSettings().boxCutDb, WithinAbs(0.0f, 0.001f));
 }
 
 
@@ -299,9 +363,9 @@ TEST_CASE("Editor shows the new sound pages and current MIDI note", "[plugin][ui
     REQUIRE(presets != nullptr);
     dynamic_cast<suite::PresetBrowser*>(editor->findChildWithID("presetBrowser"))
         ->setDirectory(juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("openkicker-no-presets"));
-    CHECK(presets->getRootMenu()->getNumItems() == 13);
-    presets->setSelectedId(112, juce::sendNotificationSync);
-    REQUIRE(processor.getCurrentProgram() == 111);
+    CHECK(presets->getRootMenu()->getNumItems() == 17);
+    presets->setSelectedId(openedmkick::presets::kFactoryProgramCount, juce::sendNotificationSync);
+    REQUIRE(processor.getCurrentProgram() == openedmkick::presets::kFactoryProgramCount - 1);
     auto* next = dynamic_cast<juce::TextButton*>(editor->findChildWithID("nextPreset"));
     REQUIRE(next != nullptr);
     next->onClick();
@@ -565,12 +629,12 @@ TEST_CASE("MIDI CC21 activates the host-synced high-pass in the plug-in", "[plug
 TEST_CASE("Expanded factory bank preserves original program slots", "[plugin][presets]") {
     const auto& programs = openedmkick::presets::factoryPresets();
     const auto& fills = openedmkick::presets::fillBuildPresets();
-    REQUIRE(programs.size() == 112u);
+    REQUIRE(programs.size() == static_cast<size_t>(openedmkick::presets::kFactoryProgramCount));
     REQUIRE(fills.empty());
     REQUIRE(std::string(programs.front().name) == "Uplifting / First Light");
     REQUIRE(std::string(programs[55].name) == "Classic / Final Press");
     REQUIRE(std::string(programs[56].name) == "House / Felt Hammer");
-    REQUIRE(std::string(programs.back().name) == "Hard Dance / Last Drop");
+    REQUIRE(std::string(programs[111].name) == "Hard Dance / Last Drop");
 
     OpenEdmKickProcessor processor;
     REQUIRE(processor.getNumPrograms() == static_cast<int>(programs.size()));
@@ -591,7 +655,7 @@ TEST_CASE("Expanded factory bank preserves original program slots", "[plugin][pr
     OpenEdmKickProcessor restored;
     restored.setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
     REQUIRE(restored.getCurrentProgram() == last);
-    REQUIRE(restored.presetName() == "Hard Dance / Last Drop");
+    REQUIRE(restored.presetName() == programs.back().name);
     REQUIRE_FALSE(restored.hasRestoredCustomState());
 }
 
@@ -794,8 +858,8 @@ TEST_CASE("All factory kicks load under unique program names", "[plugin][presets
 
 TEST_CASE("Factory kicks cover the expanded engines and recall their effects", "[plugin][presets]") {
     OpenEdmKickProcessor processor;
-    std::array<bool, 12> used{};
-    bool hasFold = false, hasLongSub = false, hasDrive = false;
+    std::array<bool, 15> used{};
+    bool hasFold = false, hasLongSub = false, hasDrive = false, hasBoxCut = false;
     for (int index = 0; index < processor.getNumPrograms(); ++index) {
         setParam(processor, "dist_mix", 1.0f);
         processor.setCurrentProgram(index);
@@ -803,12 +867,14 @@ TEST_CASE("Factory kicks cover the expanded engines and recall their effects", "
         used[static_cast<size_t>(settings.bodyModel)] = true;
         hasFold = hasFold || settings.bodyFold > 0.05f;
         hasLongSub = hasLongSub || settings.subTailMs > settings.decayMs;
+        hasBoxCut = hasBoxCut || settings.boxCutDb > 1.0f;
         hasDrive = hasDrive || processor.parameters.getRawParameterValue("dist_mix")->load() > 0.05f;
         REQUIRE(processor.parameters.getRawParameterValue("dist_mix")->load() < 0.99f);
     }
     REQUIRE(std::ranges::all_of(used, [](bool present) { return present; }));
     REQUIRE(hasFold);
     REQUIRE(hasLongSub);
+    REQUIRE(hasBoxCut);
     REQUIRE(hasDrive);
 }
 
@@ -1211,7 +1277,7 @@ TEST_CASE("Assigned CC endpoints and discrete values reach runtime without APVTS
     midi.addEvent(juce::MidiMessage::controllerEvent(1, 35, 127), 0);
     processor.processBlock(audio, midi);
     REQUIRE_THAT(processor.routing().displayValue("limiter_enabled"), WithinAbs(1.0f, 0.0001f));
-    REQUIRE_THAT(processor.routing().displayValue("click_type"), WithinAbs(3.0f, 0.0001f));
+    REQUIRE_THAT(processor.routing().displayValue("click_type"), WithinAbs(5.0f, 0.0001f));
 }
 
 TEST_CASE("Assigned cutoff MIDI affects the kick without changing its host parameter", "[routing][midi]") {
@@ -1329,7 +1395,7 @@ TEST_CASE("Routing restores legacy defaults and maps boolean/shared controllers"
     processor.routing().assignCc("click_type", 35);
     processor.routing().applyCc(35, 127);
     REQUIRE_THAT(processor.routing().displayValue("amp_enabled"), WithinAbs(1.0f, 0.0001f));
-    REQUIRE_THAT(processor.routing().displayValue("click_type"), WithinAbs(3.0f, 0.0001f));
+    REQUIRE_THAT(processor.routing().displayValue("click_type"), WithinAbs(5.0f, 0.0001f));
     processor.routing().applyCc(35, 0);
     REQUIRE_THAT(processor.routing().displayValue("amp_enabled"), WithinAbs(0.0f, 0.0001f));
     REQUIRE_THAT(processor.routing().displayValue("click_type"), WithinAbs(0.0f, 0.0001f));

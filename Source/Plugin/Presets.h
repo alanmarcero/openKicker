@@ -6,7 +6,7 @@
 
 namespace openedmkick::presets {
 
-inline constexpr int kFactoryProgramCount = 112;
+inline constexpr int kFactoryProgramCount = 144;
 
 inline constexpr int kCatalogVersion = 9;
 
