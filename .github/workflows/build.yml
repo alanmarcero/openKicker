@@ -151,7 +151,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y zip libasound2-dev libjack-jackd2-dev libfreetype-dev libfontconfig1-dev \
             libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev \
-            libxrender-dev libglu1-mesa-dev mesa-common-dev xvfb xauth
+            libxrender-dev libglu1-mesa-dev mesa-common-dev xvfb xauth openbox
 
       - name: Configure
         run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS="-mcx16" -DCMAKE_CXX_STANDARD_LIBRARIES="-latomic"
@@ -160,7 +160,7 @@ jobs:
         run: cmake --build build --config Release --parallel 2
 
       - name: Unit tests
-        run: xvfb-run -a ctest --test-dir build --output-on-failure
+        run: xvfb-run -a bash -c "openbox >/dev/null 2>&1 & sleep 1; ctest --test-dir build --output-on-failure"
 
       - name: Package
         run: |
@@ -257,7 +257,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libjack-jackd2-dev libfreetype-dev libfontconfig1-dev \
             libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev \
-            libxrender-dev libglu1-mesa-dev mesa-common-dev xvfb xauth fonts-dejavu-core
+            libxrender-dev libglu1-mesa-dev mesa-common-dev xvfb xauth openbox fonts-dejavu-core
 
       - name: Configure
         if: steps.scope.outputs.changed == 'true'
