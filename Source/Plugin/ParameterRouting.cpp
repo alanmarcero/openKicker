@@ -3,6 +3,157 @@
 #include <cmath>
 #include <ranges>
 
+class ParameterRouting::LearnBanner final : public juce::Component,
+                                            private juce::ComponentListener,
+                                            private juce::KeyListener,
+                                            private juce::Timer {
+public:
+    explicit LearnBanner(ParameterRouting& owner) : owner_(owner) {
+        setInterceptsMouseClicks(true, false);
+        setWantsKeyboardFocus(false);
+        setAlwaysOnTop(true);
+    }
+
+    ~LearnBanner() override {
+        stopTimer();
+        detach();
+    }
+
+    void attach(juce::Component* anchor) {
+        if (!juce::MessageManager::existsAndIsCurrentThread()) return;
+        auto* editor = resolveEditor(anchor);
+        if (editor != nullptr) {
+            if (editor_ != editor) {
+                detach();
+                editor_ = editor;
+                editor_->addAndMakeVisible(this);
+                editor_->addComponentListener(this);
+                editor_->addKeyListener(this);
+            }
+            confirmedTicks_ = 0;
+            learnedText_.clear();
+            setVisible(true);
+            toFront(false);
+            updateLayout();
+            repaint();
+        }
+        if (!isTimerRunning()) startTimer(40);
+    }
+
+    void dismiss() {
+        stopTimer();
+        confirmedTicks_ = 0;
+        learnedText_.clear();
+        detach();
+    }
+
+    void paint(juce::Graphics& g) override {
+        const auto bounds = getLocalBounds().toFloat().reduced(1.0f);
+        const bool confirmed = confirmedTicks_ > 0;
+        const auto bg = confirmed ? juce::Colour(0xe8122b24) : juce::Colour(0xe8241d12);
+        const auto border = confirmed ? juce::Colour(0xff3ee09c) : juce::Colour(0xffffb347);
+        const auto textCol = confirmed ? juce::Colour(0xffc9ffe8) : juce::Colour(0xfffff0d4);
+        g.setColour(bg);
+        g.fillRoundedRectangle(bounds, 12.0f);
+        g.setColour(border);
+        g.drawRoundedRectangle(bounds, 12.0f, 1.5f);
+        const float pulse = confirmed ? 1.0f : (0.55f + 0.45f * std::sin(static_cast<float>(pulseTick_) * 0.35f));
+        g.setColour(border.withAlpha(pulse));
+        g.fillEllipse(10.0f, bounds.getCentreY() - 4.0f, 8.0f, 8.0f);
+        g.setColour(textCol);
+        g.setFont(juce::FontOptions(12.0f, juce::Font::bold));
+        const auto activeName = owner_.learningDisplayName();
+        const auto label = confirmed
+            ? learnedText_
+            : ("MIDI LEARN: " + (activeName.isNotEmpty() ? activeName : juce::String("Parameter"))
+               + " - move any MIDI CC (Esc or click to cancel)");
+        g.drawText(label, getLocalBounds().withTrimmedLeft(24).withTrimmedRight(12),
+                   juce::Justification::centredLeft, true);
+    }
+
+    void mouseDown(const juce::MouseEvent&) override {
+        if (owner_.isLearning()) {
+            owner_.cancelLearn();
+            return;
+        }
+        dismiss();
+    }
+
+private:
+    static juce::Component* resolveEditor(juce::Component* anchor) {
+        if (anchor == nullptr) return nullptr;
+        if (auto* ed = dynamic_cast<juce::AudioProcessorEditor*>(anchor)) return ed;
+        return anchor->findParentComponentOfClass<juce::AudioProcessorEditor>();
+    }
+
+    void updateLayout() {
+        if (editor_ == nullptr) return;
+        const int maxW = std::max(160, editor_->getWidth() - 24);
+        const int w = std::min(maxW, 470);
+        const int x = (editor_->getWidth() - w) / 2;
+        const int y = editor_->getHeight() > 120 ? 36 : 6;
+        setBounds(x, y, w, 26);
+    }
+
+    void detach() {
+        if (editor_ == nullptr) return;
+        editor_->removeKeyListener(this);
+        editor_->removeComponentListener(this);
+        editor_->removeChildComponent(this);
+        editor_ = nullptr;
+    }
+
+    using juce::Component::keyPressed;
+    bool keyPressed(const juce::KeyPress& key, juce::Component*) override {
+        if (key != juce::KeyPress::escapeKey || !owner_.isLearning()) return false;
+        owner_.cancelLearn();
+        return true;
+    }
+
+    void componentMovedOrResized(juce::Component&, bool, bool wasResized) override {
+        if (wasResized) updateLayout();
+    }
+
+    void componentBeingDeleted(juce::Component&) override {
+        detach();
+        if (!owner_.isLearning()) stopTimer();
+    }
+
+    void timerCallback() override {
+        juce::String learnedName;
+        int learnedCc = -1;
+        if (owner_.consumeLearned(learnedName, learnedCc)) {
+            if (editor_ != nullptr) {
+                learnedText_ = "MIDI LEARNED: " + (learnedName.isNotEmpty() ? learnedName : juce::String("Parameter"))
+                             + " -> CC " + juce::String(learnedCc);
+                confirmedTicks_ = 35;
+                updateLayout();
+                repaint();
+                editor_->repaint();
+                return;
+            }
+            stopTimer();
+            return;
+        }
+        if (confirmedTicks_ > 0) {
+            if (--confirmedTicks_ == 0) dismiss();
+            return;
+        }
+        if (!owner_.isLearning()) {
+            dismiss();
+            return;
+        }
+        ++pulseTick_;
+        if (editor_ != nullptr) repaint();
+    }
+
+    ParameterRouting& owner_;
+    juce::Component::SafePointer<juce::Component> editor_;
+    juce::String learnedText_;
+    int confirmedTicks_ = 0;
+    int pulseTick_ = 0;
+};
+
 ParameterRouting::ParameterRouting(juce::AudioProcessorValueTreeState& state) : processor_(state.processor) {
     const auto addAction = [this](juce::String id, juce::String title) {
         auto entry = std::make_unique<ActionEntry>();
@@ -32,7 +183,109 @@ ParameterRouting::ParameterRouting(juce::AudioProcessorValueTreeState& state) : 
     }
 }
 ParameterRouting::~ParameterRouting() {
+    learnBanner_.reset();
     for (const auto& entry : entries_) entry->parameter->removeListener(this);
+}
+
+void ParameterRouting::ensureLearnBanner(juce::Component* anchor) {
+    if (!juce::MessageManager::existsAndIsCurrentThread()) return;
+    if (learnBanner_ == nullptr) learnBanner_ = std::make_unique<LearnBanner>(*this);
+    learnBanner_->attach(anchor);
+}
+
+void ParameterRouting::startLearn(const juce::String& id, juce::Component* anchor) {
+    learnActionIndex_.store(-1, std::memory_order_release);
+    lastLearnedParamIndex_.store(-1, std::memory_order_relaxed);
+    lastLearnedActionIndex_.store(-1, std::memory_order_relaxed);
+    lastLearnedCc_.store(-1, std::memory_order_relaxed);
+    learnHostDirty_.store(false, std::memory_order_relaxed);
+    for (size_t i = 0; i < entries_.size(); ++i) {
+        if (entries_[i]->parameter->paramID != id) continue;
+        learnParamIndex_.store(static_cast<int>(i), std::memory_order_release);
+        ensureLearnBanner(anchor);
+        return;
+    }
+    cancelLearn();
+}
+
+void ParameterRouting::startActionLearn(const juce::String& id, juce::Component* anchor) {
+    learnParamIndex_.store(-1, std::memory_order_release);
+    lastLearnedParamIndex_.store(-1, std::memory_order_relaxed);
+    lastLearnedActionIndex_.store(-1, std::memory_order_relaxed);
+    lastLearnedCc_.store(-1, std::memory_order_relaxed);
+    learnHostDirty_.store(false, std::memory_order_relaxed);
+    for (size_t i = 0; i < actions_.size(); ++i) {
+        if (actions_[i]->id != id) continue;
+        learnActionIndex_.store(static_cast<int>(i), std::memory_order_release);
+        ensureLearnBanner(anchor);
+        return;
+    }
+    cancelLearn();
+}
+
+void ParameterRouting::cancelLearn() {
+    learnParamIndex_.store(-1, std::memory_order_release);
+    learnActionIndex_.store(-1, std::memory_order_release);
+    if (learnBanner_ != nullptr && juce::MessageManager::existsAndIsCurrentThread())
+        learnBanner_->dismiss();
+}
+
+bool ParameterRouting::isLearning() const noexcept {
+    return learnParamIndex_.load(std::memory_order_acquire) >= 0
+        || learnActionIndex_.load(std::memory_order_acquire) >= 0;
+}
+
+bool ParameterRouting::isLearning(const juce::String& id) const noexcept {
+    const int idx = learnParamIndex_.load(std::memory_order_acquire);
+    if (idx < 0 || idx >= static_cast<int>(entries_.size())) return false;
+    return entries_[static_cast<size_t>(idx)]->parameter->paramID == id;
+}
+
+bool ParameterRouting::isLearningAction(const juce::String& id) const noexcept {
+    const int idx = learnActionIndex_.load(std::memory_order_acquire);
+    if (idx < 0 || idx >= static_cast<int>(actions_.size())) return false;
+    return actions_[static_cast<size_t>(idx)]->id == id;
+}
+
+juce::String ParameterRouting::learningParamId() const {
+    const int pIdx = learnParamIndex_.load(std::memory_order_acquire);
+    if (pIdx >= 0 && pIdx < static_cast<int>(entries_.size()))
+        return entries_[static_cast<size_t>(pIdx)]->parameter->paramID;
+    const int aIdx = learnActionIndex_.load(std::memory_order_acquire);
+    if (aIdx >= 0 && aIdx < static_cast<int>(actions_.size()))
+        return actions_[static_cast<size_t>(aIdx)]->id;
+    return {};
+}
+
+juce::String ParameterRouting::learningDisplayName() const {
+    const int pIdx = learnParamIndex_.load(std::memory_order_acquire);
+    if (pIdx >= 0 && pIdx < static_cast<int>(entries_.size()))
+        return entries_[static_cast<size_t>(pIdx)]->parameter->getName(64);
+    const int aIdx = learnActionIndex_.load(std::memory_order_acquire);
+    if (aIdx >= 0 && aIdx < static_cast<int>(actions_.size()))
+        return actions_[static_cast<size_t>(aIdx)]->title;
+    return {};
+}
+
+bool ParameterRouting::consumeLearned(juce::String& outName, int& outCc) {
+    if (!learnHostDirty_.exchange(false, std::memory_order_acq_rel)) return false;
+    outCc = lastLearnedCc_.load(std::memory_order_relaxed);
+    const int pIdx = lastLearnedParamIndex_.exchange(-1, std::memory_order_relaxed);
+    const int aIdx = lastLearnedActionIndex_.exchange(-1, std::memory_order_relaxed);
+    if (pIdx >= 0 && pIdx < static_cast<int>(entries_.size()))
+        outName = entries_[static_cast<size_t>(pIdx)]->parameter->getName(64);
+    if (aIdx >= 0 && aIdx < static_cast<int>(actions_.size()))
+        outName = actions_[static_cast<size_t>(aIdx)]->title;
+    if (learnActionNotify_.exchange(false, std::memory_order_acq_rel) && onActionAssigned)
+        onActionAssigned();
+    processor_.updateHostDisplay(juce::AudioProcessor::ChangeDetails{}.withNonParameterStateChanged(true));
+    return true;
+}
+
+bool ParameterRouting::flushHostNotification() {
+    juce::String ignoredName;
+    int ignoredCc = -1;
+    return consumeLearned(ignoredName, ignoredCc);
 }
 ParameterRouting::Entry* ParameterRouting::find(const juce::String& id) const {
     for (const auto& entry : entries_) if (entry->parameter->paramID == id) return entry.get();
@@ -88,13 +341,31 @@ std::atomic<float>* ParameterRouting::effectiveRaw(const juce::String& id) { if 
 juce::PopupMenu ParameterRouting::midiMenu(const juce::String& id) const {
     juce::PopupMenu menu;
     const int selected = assignment(id);
+    menu.addItem(kLearnMenuItem, isLearning(id) ? "Cancel MIDI Learn" : "MIDI Learn", true, isLearning(id));
     menu.addItem(1, "Unassigned (default)", true, selected == -1);
+    menu.addSeparator();
     for (int cc = 0; cc < 128; ++cc) menu.addItem(cc + 2, "CC " + juce::String(cc), true, selected == cc);
     menu.addItem(130, "Restore factory assignment");
     return menu;
 }
-bool ParameterRouting::applyMenuChoice(const juce::String& id, int choice) {
-    if (choice < 1 || choice > 130 || find(id) == nullptr) return false;
+bool ParameterRouting::applyMenuChoice(const juce::String& id, int choice, juce::Component* anchor) {
+    if (find(id) == nullptr) return false;
+    if (choice == kLearnMenuItem) {
+        if (isLearning(id)) {
+            cancelLearn();
+            return true;
+        }
+        startLearn(id, anchor);
+        return true;
+    }
+    if (choice == kUnlearnMenuItem) {
+        if (assignment(id) != -1) {
+            assignCc(id, -1);
+            processor_.updateHostDisplay(juce::AudioProcessor::ChangeDetails{}.withNonParameterStateChanged(true));
+        }
+        return true;
+    }
+    if (choice < 1 || choice > 130) return false;
     const int cc = choice == 130 ? defaultAssignment(id) : choice - 2;
     if (assignment(id) != cc) {
         assignCc(id, cc);
@@ -247,17 +518,47 @@ bool ParameterRouting::hasAction(const juce::String& id) const { return findActi
 juce::PopupMenu ParameterRouting::actionMidiMenu(const juce::String& id, int offset) const {
     juce::PopupMenu menu;
     const int selected = actionAssignment(id);
+    const bool learning = isLearningAction(id);
+    menu.addItem(offset + kLearnMenuItem, learning ? "Cancel MIDI Learn" : "MIDI Learn", true, learning);
+    if (selected >= 0)
+        menu.addItem(offset + kUnlearnMenuItem, "MIDI Unlearn (CC " + juce::String(selected) + ")");
+    menu.addSeparator();
     menu.addItem(offset + 1, "Unassigned", true, selected == -1);
     for (int cc = 0; cc < 128; ++cc) menu.addItem(offset + cc + 2, "CC " + juce::String(cc), true, selected == cc);
     return menu;
 }
-bool ParameterRouting::applyActionMenuChoice(const juce::String& id, int choice) {
-    if (choice < 1 || choice > 129 || !hasAction(id)) return false;
+bool ParameterRouting::applyActionMenuChoice(const juce::String& id, int choice, juce::Component* anchor) {
+    if (!hasAction(id)) return false;
+    if (choice == kLearnMenuItem) {
+        if (isLearningAction(id)) {
+            cancelLearn();
+            return true;
+        }
+        startActionLearn(id, anchor);
+        return true;
+    }
+    if (choice == kUnlearnMenuItem) {
+        assignActionCc(id, -1);
+        return true;
+    }
+    if (choice < 1 || choice > 129) return false;
     assignActionCc(id, choice - 2);
     return true;
 }
 
 bool ParameterRouting::captureActionCc(int controller, int value) noexcept {
+    if (controller >= 0 && controller < 120 && learnActionIndex_.load(std::memory_order_relaxed) >= 0) {
+        const int idx = learnActionIndex_.exchange(-1, std::memory_order_acq_rel);
+        if (idx >= 0 && idx < static_cast<int>(actions_.size())) {
+            actions_[static_cast<size_t>(idx)]->cc.store(controller, std::memory_order_release);
+            actions_[static_cast<size_t>(idx)]->pressed.store(false, std::memory_order_relaxed);
+            lastLearnedParamIndex_.store(-1, std::memory_order_relaxed);
+            lastLearnedActionIndex_.store(idx, std::memory_order_relaxed);
+            lastLearnedCc_.store(controller, std::memory_order_relaxed);
+            learnActionNotify_.store(true, std::memory_order_release);
+            learnHostDirty_.store(true, std::memory_order_release);
+        }
+    }
     bool audition = false;
     for (size_t index = 0; index < actions_.size(); ++index) {
         auto& action = *actions_[index];
@@ -285,11 +586,20 @@ bool ParameterRouting::popAction(juce::String& id) noexcept {
 void ParameterRouting::showAllParametersMenu(juce::Component& target) {
     juce::PopupMenu menu;
     menu.addSectionHeader("MIDI CC assignments");
-    for (size_t index = 0; index < entries_.size(); ++index)
-        menu.addItem(static_cast<int>(index + 1), entries_[index]->parameter->getName(128));
+    for (size_t index = 0; index < entries_.size(); ++index) {
+        const auto& pid = entries_[index]->parameter->paramID;
+        auto label = entries_[index]->parameter->getName(128);
+        if (isLearning(pid)) label += " (LEARNING...)";
+        else if (const int cc = entries_[index]->cc.load(); cc >= 0) label += " (CC " + juce::String(cc) + ")";
+        menu.addItem(static_cast<int>(index + 1), label);
+    }
     juce::PopupMenu actionMenu;
-    for (size_t index = 0; index < actions_.size(); ++index)
-        actionMenu.addItem(static_cast<int>(1000 + index), actions_[index]->title);
+    for (size_t index = 0; index < actions_.size(); ++index) {
+        auto label = actions_[index]->title;
+        if (isLearningAction(actions_[index]->id)) label += " (LEARNING...)";
+        else if (const int cc = actions_[index]->cc.load(); cc >= 0) label += " (CC " + juce::String(cc) + ")";
+        actionMenu.addItem(static_cast<int>(1000 + index), label);
+    }
     menu.addSubMenu("Button actions", actionMenu);
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&target),
         [this, safe = juce::Component::SafePointer<juce::Component>(&target)](int choice) {
@@ -298,7 +608,7 @@ void ParameterRouting::showAllParametersMenu(juce::Component& target) {
                 const auto id = actions_[static_cast<size_t>(choice - 1000)]->id;
                 actionMidiMenu(id).showMenuAsync(juce::PopupMenu::Options().withTargetComponent(safe.getComponent()),
                     [this, safe, id](int selection) {
-                        if (safe != nullptr) applyActionMenuChoice(id, selection);
+                        if (safe != nullptr) applyActionMenuChoice(id, selection, safe.getComponent());
                     });
                 return;
             }
@@ -306,13 +616,25 @@ void ParameterRouting::showAllParametersMenu(juce::Component& target) {
             const auto id = entries_[static_cast<size_t>(choice - 1)]->parameter->paramID;
             midiMenu(id).showMenuAsync(juce::PopupMenu::Options().withTargetComponent(safe.getComponent()),
                 [this, safe, id](int selection) {
-                    if (safe != nullptr) applyMenuChoice(id, selection);
+                    if (safe != nullptr) applyMenuChoice(id, selection, safe.getComponent());
                 });
         });
 }
 
 bool ParameterRouting::applyCc(int controller, int value) noexcept {
     if (controller < 0 || controller > 127) return false;
+    // Channel mode messages (CC 120-127) are sent by DAWs on transport stop, so MIDI Learn ignores them.
+    if (controller < 120 && learnParamIndex_.load(std::memory_order_relaxed) >= 0) {
+        const int idx = learnParamIndex_.exchange(-1, std::memory_order_acq_rel);
+        if (idx >= 0 && idx < static_cast<int>(entries_.size())) {
+            entries_[static_cast<size_t>(idx)]->cc.store(controller, std::memory_order_release);
+            entries_[static_cast<size_t>(idx)]->revision.fetch_add(1, std::memory_order_relaxed);
+            lastLearnedActionIndex_.store(-1, std::memory_order_relaxed);
+            lastLearnedParamIndex_.store(idx, std::memory_order_relaxed);
+            lastLearnedCc_.store(controller, std::memory_order_relaxed);
+            learnHostDirty_.store(true, std::memory_order_release);
+        }
+    }
     bool changed = false;
     const float normalized = static_cast<float>(std::clamp(value, 0, 127)) / 127.0f;
     for (const auto& entry : entries_) {

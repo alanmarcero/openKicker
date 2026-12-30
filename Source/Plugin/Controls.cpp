@@ -46,7 +46,12 @@ void ParameterControl::mouseDown(const juce::MouseEvent& event) {
     auto& routing = static_cast<OpenEdmKickProcessor&>(state_.processor).routing();
     juce::PopupMenu menu;
     std::vector<float> valueItems;
+    const bool learning = routing.isLearning(id_);
+    const int assigned = routing.assignment(id_);
     menu.addItem(200, "Lock Param", true, routing.isLocked(id_));
+    menu.addItem(ParameterRouting::kLearnMenuItem, learning ? "Cancel MIDI Learn" : "MIDI Learn", true, learning);
+    if (assigned >= 0)
+        menu.addItem(ParameterRouting::kUnlearnMenuItem, "MIDI Unlearn (CC " + juce::String(assigned) + ")");
     menu.addSubMenu("MIDI CC", routing.midiMenu(id_));
     menu.addSubMenu("Value", routing.valueMenu(id_, valueItems));
     menu.addItem(201, "Reset to default");
@@ -59,7 +64,7 @@ void ParameterControl::mouseDown(const juce::MouseEvent& event) {
                 safe->refresh();
                 return;
             }
-            model.applyMenuChoice(safe->id_, selected);
+            model.applyMenuChoice(safe->id_, selected, safe.getComponent());
             if (selected == 200) model.setLocked(safe->id_, !model.isLocked(safe->id_));
             if (selected == 201) {
                 auto* parameter = safe->state_.getParameter(safe->id_);
@@ -499,7 +504,12 @@ void DualEqKnob::FreqReadout::mouseDown(const juce::MouseEvent& event) {
         auto& routing = static_cast<OpenEdmKickProcessor&>(owner_.state_.processor).routing();
         std::vector<float> valueItems;
         menu.addSeparator();
+        const bool learning = routing.isLearning(owner_.freqId_);
+        const int assigned = routing.assignment(owner_.freqId_);
         menu.addItem(2000, "Lock Param", true, routing.isLocked(owner_.freqId_));
+        menu.addItem(ParameterRouting::kLearnMenuItem, learning ? "Cancel MIDI Learn" : "MIDI Learn", true, learning);
+        if (assigned >= 0)
+            menu.addItem(ParameterRouting::kUnlearnMenuItem, "MIDI Unlearn (CC " + juce::String(assigned) + ")");
         menu.addSubMenu("MIDI CC", routing.midiMenu(owner_.freqId_));
         menu.addSubMenu("Value", routing.valueMenu(owner_.freqId_, valueItems));
         menu.addItem(2001, "Reset to default");
@@ -535,7 +545,7 @@ void DualEqKnob::FreqReadout::mouseDown(const juce::MouseEvent& event) {
                     });
                     return;
                 }
-                if (model.applyMenuChoice(owner.freqId_, itemId)
+                if (model.applyMenuChoice(owner.freqId_, itemId, safe.getComponent())
                     || model.applyValueMenuChoice(owner.freqId_, itemId, values))
                     return;
                 const auto midi = suite::eq::midiFromNoteItem(itemId, 1000, minMidi, maxMidi);

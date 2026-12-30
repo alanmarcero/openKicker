@@ -64,7 +64,7 @@ private:
         auto* routing = &routing_;
         const auto id = id_;
         routing_.actionMidiMenu(id_).showMenuAsync(juce::PopupMenu::Options().withTargetComponent(button_),
-            [safe, routing, id](int choice) { if (safe != nullptr) routing->applyActionMenuChoice(id, choice); });
+            [safe, routing, id](int choice) { if (safe != nullptr) routing->applyActionMenuChoice(id, choice, safe.getComponent()); });
     }
     juce::Component::SafePointer<juce::Button> button_;
     ParameterRouting& routing_;
@@ -261,6 +261,11 @@ void OpenEdmKickEditor::timerCallback() {
 
 void OpenEdmKickEditor::updateHoverInfo() {
     if (!hoverInfoBar_.isVisible()) return;
+    if (processor_.routing().isLearning()) {
+        hoverInfoBar_.setInfo(processor_.routing().learningDisplayName(), {}, -1, false, true,
+                              "Listening for incoming MIDI CC (Esc or click banner to cancel)");
+        return;
+    }
     auto* under = juce::Desktop::getInstance().getMainMouseSource().getComponentUnderMouse();
     if (under == nullptr || !isParentOf(under)) {
         hoverInfoBar_.clearInfo();
@@ -273,14 +278,17 @@ void OpenEdmKickEditor::updateHoverInfo() {
             const auto formatted = param->getText(param->convertTo0to1(val), 48);
             const int cc = processor_.routing().assignment(id);
             const bool locked = processor_.routing().isLocked(id);
+            const bool learning = processor_.routing().isLearning(id);
             juce::String tip;
             if (auto* tc = dynamic_cast<juce::SettableTooltipClient*>(c)) tip = tc->getTooltip();
-            hoverInfoBar_.setInfo(param->getName(64), formatted, cc, locked, false, tip);
+            hoverInfoBar_.setInfo(param->getName(64), formatted, cc, locked, learning, tip);
             return;
         }
         if (auto* tc = dynamic_cast<juce::SettableTooltipClient*>(c); tc != nullptr && tc->getTooltip().isNotEmpty()) {
             const auto title = c->getTitle().isNotEmpty() ? c->getTitle() : c->getName();
-            hoverInfoBar_.setInfo(title, {}, -1, false, false, tc->getTooltip());
+            const int cc = processor_.routing().actionAssignment(id);
+            const bool learning = processor_.routing().isLearningAction(id);
+            hoverInfoBar_.setInfo(title, {}, cc, false, learning, tc->getTooltip());
             return;
         }
     }

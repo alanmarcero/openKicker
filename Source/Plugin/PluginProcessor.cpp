@@ -349,8 +349,13 @@ void OpenEdmKickProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::
         if (!message.isController()) return;
         const int controller = message.getControllerNumber();
         int value = message.getControllerValue();
-        if (controller == 0) { midiBankMsb_ = value; return; }
-        if (controller == 32) { midiBankLsb_ = value; return; }
+        const bool learning = routing_.isLearning();
+        const bool isBankCc = controller == 0 || controller == 32;
+        if (isBankCc && !learning && !routing_.assignedControllers()[static_cast<size_t>(controller)]) {
+            if (controller == 0) midiBankMsb_ = value;
+            if (controller == 32) midiBankLsb_ = value;
+            return;
+        }
         if (controller == 64 && sustainInv) value = 127 - value;
         if (controller == 121) {
             livePitchBendSemitones_.store(0.0f, std::memory_order_relaxed);

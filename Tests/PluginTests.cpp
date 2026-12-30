@@ -1170,12 +1170,15 @@ TEST_CASE("Every kick parameter can be assigned any MIDI CC", "[routing]") {
     REQUIRE(processor.routing().assignment("midi_brightness") == -1);
     REQUIRE(processor.routing().assignment("body_tone") == -1);
     const auto menu = processor.routing().midiMenu("body_tone");
-    REQUIRE(menu.getNumItems() == 130);
+    REQUIRE(menu.getNumItems() == 131);
     std::array<bool, 128> entries{};
+    bool hasLearn = false;
     for (juce::PopupMenu::MenuItemIterator iterator(menu); iterator.next();) {
+        if (iterator.getItem().itemID == ParameterRouting::kLearnMenuItem) hasLearn = true;
         const int cc = iterator.getItem().itemID - 2;
         if (cc >= 0 && cc < 128) entries[static_cast<size_t>(cc)] = true;
     }
+    REQUIRE(hasLearn);
     REQUIRE(std::all_of(entries.begin(), entries.end(), [](bool present) { return present; }));
 
     for (auto* parameter : processor.getParameters()) {
@@ -1184,6 +1187,54 @@ TEST_CASE("Every kick parameter can be assigned any MIDI CC", "[routing]") {
         processor.routing().assignCc(ranged->paramID, 35);
         REQUIRE(processor.routing().assignment(ranged->paramID) == 35);
     }
+}
+
+TEST_CASE("MIDI Learn binds any kick parameter or button action to incoming MIDI CC and ignores channel mode CCs", "[routing][midi-learn]") {
+    struct StateListener final : juce::AudioProcessorListener {
+        int changes = 0;
+        void audioProcessorParameterChanged(juce::AudioProcessor*, int, float) override {}
+        void audioProcessorChanged(juce::AudioProcessor*, const ChangeDetails& details) override {
+            if (details.nonParameterStateChanged) ++changes;
+        }
+    } listener;
+    OpenEdmKickProcessor processor;
+    processor.addListener(&listener);
+    processor.prepareToPlay(48000, 128);
+    juce::AudioBuffer<float> audio(2, 128);
+
+    // Every parameter can be armed, ignores CC 120-127, and binds the first CC 0-119.
+    processor.routing().startLearn("body_tone");
+    REQUIRE(processor.routing().isLearning("body_tone"));
+    juce::MidiBuffer stopMidi;
+    stopMidi.addEvent(juce::MidiMessage::controllerEvent(1, 123, 0), 0);
+    processor.processBlock(audio, stopMidi);
+    REQUIRE(processor.routing().isLearning("body_tone"));
+    REQUIRE(processor.routing().assignment("body_tone") == -1);
+
+    juce::MidiBuffer learnMidi;
+    learnMidi.addEvent(juce::MidiMessage::controllerEvent(1, 0, 127), 0);
+    processor.processBlock(audio, learnMidi);
+    REQUIRE_FALSE(processor.routing().isLearning());
+    REQUIRE(processor.routing().assignment("body_tone") == 0);
+    REQUIRE(processor.routing().flushHostNotification());
+    REQUIRE(listener.changes == 1);
+
+    // MIDI Unlearn clears the assignment and marks host dirty.
+    REQUIRE(processor.routing().applyMenuChoice("body_tone", ParameterRouting::kUnlearnMenuItem));
+    REQUIRE(processor.routing().assignment("body_tone") == -1);
+    REQUIRE(listener.changes == 2);
+
+    // Action buttons also support MIDI Learn.
+    processor.routing().startActionLearn("nextPreset");
+    REQUIRE(processor.routing().isLearningAction("nextPreset"));
+    juce::MidiBuffer actionMidi;
+    actionMidi.addEvent(juce::MidiMessage::controllerEvent(1, 42, 127), 0);
+    processor.processBlock(audio, actionMidi);
+    REQUIRE_FALSE(processor.routing().isLearning());
+    REQUIRE(processor.routing().actionAssignment("nextPreset") == 42);
+    REQUIRE(processor.routing().flushHostNotification());
+    REQUIRE(listener.changes == 3);
+    processor.removeListener(&listener);
 }
 
 TEST_CASE("Routing metadata survives state restore without overriding project values", "[routing]") {
